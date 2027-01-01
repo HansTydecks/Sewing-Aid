@@ -18,7 +18,7 @@ export type Extra =
   | { k: 'ruff'; h: number; full: number; tint?: Tint }
   | { k: 'bow'; panel: string; at: Pt; w: number; tint?: Tint }
   /** Runs over the shoulder from a height on the front to one on the back, x from the middle. */
-  | { k: 'strap'; x: number; back?: number; from: number; to: number; w: number; lift: number; tint?: Tint; buckle?: boolean; neck?: boolean }
+  | { k: 'strap'; x: number; back?: number; from: number; to: number; w: number; lift: number; tint?: Tint; buckle?: boolean; neck?: boolean; level?: { front: number; back: number; side: number } }
   | { k: 'lacing'; panel: string; x: number; y0: number; y1: number; gap: number }
 
 /** Tight garments follow the skin. Upper edges are measured in mm down from the neck point of the shoulder, lower ones in mm up from the floor. */

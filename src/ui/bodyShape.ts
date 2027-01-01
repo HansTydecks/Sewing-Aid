@@ -50,6 +50,9 @@ export class BodyShape {
     if (y < this.top && y > 0) {
       const wide = this.top * 0.13, pts: Flat2 = []
       for (const l of slice(this.p, this.d.triangles, [0, y, 0], [1, 0, 0], [0, 0, 1])) if (mode === 'all' || Math.abs(l.reduce((s, q) => s + q[0], 0) / l.length) < wide) pts.push(...l)
+      // Where the arms grow into the trunk, the tape stays as wide as the chest just below them.
+      const pit = this.shoulder[1] - 175 * this.k
+      if (mode === 'body' && y > pit && y < this.nape - 20 * this.k) { const lim = Math.max(this.shoulder[0], this.radius(pit - STEP, Math.PI / 2)) + 4; for (const q of pts) q[0] = Math.max(-lim, Math.min(lim, q[0])) }
       if (pts.length > 2) polar(hull(pts), cz, out)
     }
     this.rows.set(key, out)
@@ -77,7 +80,7 @@ export class BodyShape {
     const pts = slice(this.p, this.d.triangles, [x, 0, 0], [0, 0, 1], [0, 1, 0]).flat().filter((q) => q[1] > Math.min(from, to) - 60 && q[1] < this.nape + 90 * this.k) as Flat2
     if (pts.length < 3) return []
     const h = hull(pts), cz = this.axis(from), cy = (Math.max(...h.map((q) => q[1])) + Math.min(from, to)) / 2
-    const ring = h.map((q) => ({ q, a: Math.atan2(q[1] - cy, q[0] - cz) })).filter(({ q }) => q[1] > (q[0] > cz ? from : to)).sort((a, b) => a.a - b.a)
+    const ring = h.map((q) => ({ q, a: (Math.atan2(q[1] - cy, q[0] - cz) + 2.5 * Math.PI) % (2 * Math.PI) })).filter(({ q }) => q[1] > (q[0] > cz ? from : to)).sort((a, b) => a.a - b.a)
     // Upwards in front (small angles), over the top, down the back.
     const front = h.filter((q) => q[0] > cz), back = h.filter((q) => q[0] <= cz)
     const side = (l: Flat2, y: number) => { const s = [...l].sort((a, b) => Math.abs(a[1] - y) - Math.abs(b[1] - y)); return s[0] }
@@ -109,11 +112,14 @@ export class BodyShape {
         const h = hull(pts), c = h.reduce((s, q) => [s[0] + q[0] / h.length, s[1] + q[1] / h.length], [0, 0])
         last = { c, r: Array.from({ length: turn }, (_, a) => { const th = (a / turn) * 2 * Math.PI; return Math.max(...h.map((q) => (q[0] - c[0]) * Math.cos(th) + (q[1] - c[1]) * Math.sin(th))) + gap }) }
       } else last = { c: last.c, r: last.r.map((r) => r * 0.72) }
+      // The end is rounded instead of following single fingers.
+      const was = raw[i - 1]
+      if (was && t > 60 * this.k && t < long - 4) last.r = last.r.map((r, a) => { const th = (a / turn) * 2 * Math.PI; return Math.max(r, was.r[a] * 0.95 + (was.c[0] - last.c[0]) * Math.cos(th) + (was.c[1] - last.c[1]) * Math.sin(th)) })
       raw.push(last); frames.push(o)
     }
     // Cloth bridges the gaps between thumb and fingers.
     for (let i = 0; i <= n; i++) {
-      const near = [-2, -1, 0, 1, 2].map((d) => raw[Math.max(0, Math.min(n, i + d))]), o = frames[i], last = { c: [0, 1].map((j) => near.reduce((s, q) => s + q.c[j] / 5, 0)), r: raw[i].r.map((own, a) => i > n - 2 ? own : Math.max(own * 0.97, near.reduce((s, q) => s + q.r[a] / 5, 0))) }
+      const near = [-2, -1, 0, 1, 2].map((d) => raw[Math.max(0, Math.min(n - 4, i + d))]), o = frames[i], last = { c: [0, 1].map((j) => near.reduce((s, q) => s + q.c[j] / 5, 0)), r: i > n - 4 ? raw[n - 4].r.map((own) => own * Math.sqrt(Math.max(0, 1 - ((i - n + 4) / 4) ** 2))) : raw[i].r.map((own, a) =>  Math.max(own + 2, near.reduce((s, q) => s + q.r[a] / 5, 0))) }
       rings.push(last.r.map((r, a) => { const th = (a / turn) * 2 * Math.PI, x = last.c[0] + r * Math.cos(th), y = last.c[1] + r * Math.sin(th); return o.map((q, j) => q + u[j] * x + v[j] * y) as V3 }))
     }
     return rings

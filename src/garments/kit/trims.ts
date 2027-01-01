@@ -99,10 +99,11 @@ export function trims(b: Build, up?: Upper, low?: Lower) {
     if (has(o.trim, 'knees') && low.legs) { const y = low.crotch + w.inseam * 0.36, H = 190 * s, ww = hipAt(y + H / 2) - 12; if (y + H < low.endY) { b.strip('kneePatch', ['Knee patch', 'Knieverstärkung'], 170 * s, H, { count: 2 }); lay(['legFrontR', 'legFrontL'], box(ww - 85 * s, y, 150 * s, H), true); made.push('kneePatch') } }
     if (has(o.trim, 'hoops')) {
       const n = 4, hoops = Array.from({ length: n }, (_, i) => low.endY * (0.3 + (0.7 * i) / (n - 1)) - 15)
-      for (const y of hoops) for (const [p, f] of [[low.panels.front[0], true], [low.panels.back[0], false]] as const) b.extra({ k: 'patch', panel: p, poly: [pt(-hipAt(y, f) * 0.99, y - 7), pt(hipAt(y, f) * 0.99, y - 7), pt(hipAt(y, f) * 0.99, y + 7), pt(-hipAt(y, f) * 0.99, y + 7)], tint: 'trim' })
+      for (const y of hoops) b.extra({ k: 'belt', y: y - 7, h: 14, tint: 'trim', from: 'waist' })
       b.need([`Hoop steel or plastic boning, ${mm(hoops.reduce((t, y) => t + 2 * (hipAt(y) + hipAt(y, false)) + 60, 0))} in all, and tape for the channels`, `Reifenstahl oder Kunststoffstäbe, zusammen ${mm(hoops.reduce((t, y) => t + 2 * (hipAt(y) + hipAt(y, false)) + 60, 0))}, und Band für die Tunnel`])
       b.step(158, 'hoops', ['Sew the channels and insert the hoops', 'Tunnel nähen und Reifen einziehen'], [[`Sew ${n} tapes round the skirt as channels: ${hoops.map((y) => mm(y)).join(', ')} below the waistband.`, `${n} Bänder als Tunnel rund um den Rock nähen: ${hoops.map((y) => mm(y)).join(', ')} unter dem Bund.`], ['Push in the boning, overlap its ends by 5 cm, join them with tape and close the channels.', 'Die Stäbe einschieben, die Enden 5 cm überlappen lassen, mit Klebeband verbinden und die Tunnel schließen.']])
     }
+    if (has(o.trim, 'peplum') && up && !low.legs) peplum(b, s, low)
     if (o.bib === 'bib') bib(b, s)
   }
   if (made.length) b.step(20, 'pockets', made.every((m) => m === 'epaulette') ? ['Make the epaulettes', 'Schulterklappen nähen'] : ['Sew on the pockets', 'Taschen aufnähen'], [
@@ -149,6 +150,19 @@ function bib(b: Build, s: number) {
   b.step(144, 'bib', ['Sew the bib and straps', 'Latz und Träger nähen'], [['Lay both bib pieces right sides together, sew sides and top, turn and topstitch.', 'Beide Latzteile rechts auf rechts legen, Seiten und Oberkante nähen, wenden und absteppen.'], ['Fold each strap lengthwise, sew it, turn it and press it flat.', 'Jeden Träger längs falten, nähen, wenden und flach bügeln.'], ['Catch the lower edge of the bib between the layers of the waistband at the middle of the front.', 'Die Unterkante des Latzes an der vorderen Mitte zwischen die Bundlagen fassen.'], ['Sew the straps to the back waistband, 8 cm apart. Cross them over the back, fasten them to the bib and adjust the length.', 'Die Träger im Abstand von 8 cm an den hinteren Bund nähen. Auf dem Rücken kreuzen, am Latz befestigen und die Länge einstellen.']], { pieces: ['bib', 'bibStrap'] })
   const Y = 0
   b.flat.push({ poly: [pt(-low, Y), pt(-top, Y - H), pt(top, Y - H), pt(low, Y)], fill: 'right', lines: [[pt(-top * 0.7, Y - H), pt(-top * 0.45, Y - H * 1.7)], [pt(top * 0.7, Y - H), pt(top * 0.45, Y - H * 1.7)]] })
+}
+
+/** A short flared skirt caught in the waist seam. */
+function peplum(b: Build, s: number, low: Lower) {
+  const sa = b.o.sa, r = (low.halfAt(0, true) + low.halfAt(0, false)) / Math.PI, L = 170 * s, seg = (a: number, d: number) => pt(Math.sin(a) * d, Math.cos(a) * d)
+  const arc = (R: number, back = false) => Array.from({ length: 25 }, (_, i) => seg((Math.PI / 2) * (back ? 1 - i / 24 : i / 24), R))
+  b.piece('peplum', [curve('waist', arc(r), sa), line('side', seg(Math.PI / 2, r), seg(Math.PI / 2, r + L), sa), curve('hem', arc(r + L, true), 12, true), line('fold', seg(0, r + L), seg(0, r), 0)], { name: ['Peplum', 'Schößchen'], fold: 'fold', count: 2, pair: false, labelAt: seg(0.7, r + L / 2), grain: [seg(0.15, r + 20), pt(seg(0.15, r + 20).x, r + L * 0.8)] })
+  b.scene.hulls.push({ from: b.w.waistH - L * 0.93, to: b.w.waistH + 2, span: 1, gap: 9, flare: 70, folds: 9 })
+  b.step(150, 'peplum', ['Sew the peplum into the waist seam', 'Schößchen in die Taillennaht fassen'], [
+    ['Before you join top and skirt: sew the side seams of the peplum, leaving the one at the zip open, and hem its lower edge narrowly.', 'Bevor du Oberteil und Rock verbindest: Die Seitennähte des Schößchens schließen, am Reißverschluss offen lassen, und die Unterkante schmal säumen.'],
+    ['Clip the waist edge every 2 cm so that it opens into a straight line. Baste it to the right side of the skirt, side seams matching.', 'Die Taillenkante alle 2 cm einschneiden, damit sie sich gerade legt. Auf die rechte Seite des Rocks heften, die Seitennähte treffen aufeinander.'],
+    ['Then sew top and skirt together as described. The peplum lies between them and falls over the skirt.', 'Dann Oberteil und Rock wie beschrieben zusammennähen. Das Schößchen liegt dazwischen und fällt über den Rock.'],
+  ], { pieces: ['peplum'], edges: ['waist'] })
 }
 
 function apron(b: Build, s: number, low?: Lower) {

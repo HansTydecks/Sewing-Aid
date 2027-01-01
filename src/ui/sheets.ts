@@ -32,7 +32,9 @@ export class Sheets {
       this.line.push(Math.min(99, ...(o.seams ?? []).map((s) => Math.abs(i / nu - s) * long)), Math.min(99, ...(o.hems ?? []).map((h) => (h ? high - down[k] : down[k])), o.cut && o.hems ? keep : 99), 99, 99)
       this.cut.push(keep); this.col.push(c.r, c.g, c.b); this.rib.push(o.rib ? 1 : 0)
     }
-    for (const t of tris) this.idx.push(base + t)
+    // Cells that are cut away completely are left out, and so are points beyond the cloth they lie on, which come back as the origin.
+    const lost = P.map((p) => Math.hypot(...p) < 20)
+    for (let t = 0; t < tris.length; t += 3) if (!lost[tris[t]] && !lost[tris[t + 1]] && !lost[tris[t + 2]] && Math.max(this.cut[base + tris[t]], this.cut[base + tris[t + 1]], this.cut[base + tris[t + 2]]) >= 0) this.idx.push(base + tris[t], base + tris[t + 1], base + tris[t + 2])
   }
 
   /** A band along a path, standing square to the given outward directions. */
@@ -71,6 +73,10 @@ export class Sheets {
 
   mesh(mat: THREE.Material): THREE.Mesh | null {
     if (!this.idx.length) return null
+    // Points that belong to no cell would only confuse the camera.
+    const used = new Uint8Array(this.pos.length / 3), one = this.idx[0] * 3
+    for (const i of this.idx) used[i] = 1
+    used.forEach((u, i) => { if (!u) for (let c = 0; c < 3; c++) this.pos[i * 3 + c] = this.pos[one + c] })
     const g = new THREE.BufferGeometry(), put = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k))
     put('position', this.pos, 3); put('normal', this.nor, 3); put('color', this.col, 3); put('aCloth', this.uv, 2); put('aLine', this.line, 4); put('aRib', this.rib, 1); put('aCut', this.cut, 1)
     g.setIndex(this.idx)

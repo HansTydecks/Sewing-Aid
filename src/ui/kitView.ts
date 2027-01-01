@@ -81,6 +81,8 @@ function skin(S: Sheets, b: BodyShape, s: Skin, neckTop: number) {
     const ring = near(T, n), area: number[] = []; q = Float32Array.from(p.subarray(0, n * 3))
     for (let i = 0; i < n; i++) if (edge[i] > -25) area.push(i)
     for (let it = 0; it < 3; it++) { const o = new Float32Array(area.length * 3); area.forEach((v, j) => { const l = ring[v]; for (let c = 0; c < 3; c++) { let m = 0; for (const a of l) m += q[a * 3 + c]; o[j * 3 + c] = m / l.length } }); area.forEach((v, j) => { for (let c = 0; c < 3; c++) q[v * 3 + c] = mix(q[v * 3 + c], o[j * 3 + c], 0.6) }) }
+    // Only outwards, so that edges stay level and nothing sinks into the body.
+    for (const v of area) { let d = 0; for (let c = 0; c < 3; c++) d += (q[v * 3 + c] - p[v * 3 + c]) * b.normals[v * 3 + c]; for (let c = 0; c < 3; c++) q[v * 3 + c] = p[v * 3 + c] + Math.max(0, d) * b.normals[v * 3 + c] }
   }
   const c = S.tint(s.tint ?? 'main'), N = b.normals
   /** A corner: place on the body, place of the cloth, direction outwards, distance to the edge, number in the mesh. */
@@ -195,6 +197,18 @@ function waistRing(b: BodyShape, d: Draped, y: number, h: number, hulls: Hull[] 
   return (th: number) => { let lo = 1e9; for (let i = -14; i <= 14; i++) { const a = th + i * 0.06, s = Math.max(...P.map((q) => q[0] * Math.sin(a) + q[1] * Math.cos(a))); lo = Math.min(lo, s / Math.cos(a - th)) } return lo }
 }
 
+/** The sewn neckline as a line round the neck: point by angle, 0 in front. */
+function neckRing(b: BodyShape, d: Draped): ((th: number) => V3) | undefined {
+  const ids = (k: string) => d.edges[k] ?? [], rim = ['back.necklineR', 'back.necklineL', 'front.necklineR', 'front.necklineL', 'frontR.necklineR', 'frontL.necklineL'].flatMap(ids).map((i) => [d.positions[i * 3] * 1000, d.positions[i * 3 + 1] * 1000, d.positions[i * 3 + 2] * 1000] as V3).filter((p) => p[1] > b.nape - 260 * b.k)
+  if (rim.length < 6) return undefined
+  const cz = b.axis(b.nape), ring = rim.map((p) => ({ p, a: Math.atan2(p[0], p[2] - cz) })).sort((x, y) => x.a - y.a)
+  return (th) => {
+    const A = Math.atan2(Math.sin(th), Math.cos(th)), k = ring.findIndex((q) => q.a >= A), i = k < 0 ? 0 : k, q = ring[i], o = ring[(i + ring.length - 1) % ring.length]
+    const turn = i ? 0 : 2 * Math.PI, f = clamp01(((k < 0 ? A - turn : A) - (o.a - turn)) / Math.max(1e-4, q.a - (o.a - turn)))
+    return o.p.map((c, j) => mix(c, q.p[j], f)) as V3
+  }
+}
+
 function extra(S: Sheets, t: KitTools, d: Draped, draft: KitDraft, b: BodyShape, e: Extra) {
   const at = 'panel' in e && e.panel !== 'hull' ? t.surface(e.panel) : null
   const on = (p: Pt, lift: number): { p: V3; n: V3 } => { if (at) { const q = at(p.x, p.y, lift / 1000); return { p: mm(q.p), n: arr(q.n) } } const q = onHull(b, draft, p.x, p.y); return { p: [q.p[0] + q.n[0] * lift, q.p[1], q.p[2] + q.n[2] * lift], n: q.n } }
@@ -233,21 +247,26 @@ function extra(S: Sheets, t: KitTools, d: Draped, draft: KitDraft, b: BodyShape,
       break
     }
     case 'hood': {
-      buildForm(S, b, draft.wearer, 'hood', [-20, 0], []); break
+      buildForm(S, b, draft.wearer, 'hood', [0, 0], [], neckRing(b, d)); break
     }
     case 'ruff': {
-      const ids = (k: string) => d.edges[k] ?? [], rim = [...ids('back.necklineR'), ...ids('back.necklineL'), ...ids('front.necklineR'), ...ids('front.necklineL'), ...ids('frontR.necklineR'), ...ids('frontL.necklineL')].map((i) => [d.positions[i * 3] * 1000, d.positions[i * 3 + 1] * 1000, d.positions[i * 3 + 2] * 1000] as V3).filter((p) => p[1] > b.nape - 260 * b.k)
-      if (rim.length < 6) break
-      const cz = b.axis(b.nape), ring = rim.map((p) => ({ p, a: Math.atan2(p[0], p[2] - cz) })).sort((x, y) => x.a - y.a), open = panelsOpen(d) ? 0.1 : 0
-      S.sheet(300, 5, (u, v) => { const a = (u - 0.5) * 2 * (Math.PI - 0.001) * 1, th = open ? Math.PI + a * (1 - open) : a, A = Math.atan2(Math.sin(th), Math.cos(th)); let i = ring.findIndex((q) => q.a >= A); if (i < 0) i = 0; const q = ring[i], o = ring[(i + ring.length - 1) % ring.length], f = clamp01((A - o.a) / Math.max(1e-4, q.a - o.a)), p = o.p.map((c, j) => mix(c, q.p[j], i ? f : 0)) as V3, l = Math.hypot(p[0], p[2] - cz) || 1, n = [p[0] / l, (p[2] - cz) / l], wave = Math.sin(u * 2 * Math.PI * 26) * (2 + 9 * v); return [p[0] + n[0] * e.h * v * 0.72, p[1] + 4 + e.h * 0.45 * v - e.h * 0.35 * v * v + wave, p[2] + n[1] * e.h * v * 0.72] }, { ring: !open, tint: e.tint ?? 'trim', hems: [1] })
+      const ring = neckRing(b, d), cz = b.axis(b.nape), open = panelsOpen(d) ? 0.1 : 0
+      if (!ring) break
+      S.sheet(300, 5, (u, v) => { const a = (u - 0.5) * 2 * (Math.PI - 0.001) * 1, th = open ? Math.PI + a * (1 - open) : a, p = ring(th), l = Math.hypot(p[0], p[2] - cz) || 1, n = [p[0] / l, (p[2] - cz) / l], wave = Math.sin(u * 2 * Math.PI * 26) * (2 + 9 * v); return [p[0] + n[0] * e.h * v * 0.72, p[1] + 4 + e.h * 0.45 * v - e.h * 0.35 * v * v + wave, p[2] + n[1] * e.h * v * 0.72] }, { ring: !open, tint: e.tint ?? 'trim', hems: [1] })
       break
     }
     case 'bow': { const q = on(e.at, 4); S.bow(q.p, q.n, e.w, e.w * 0.42, e.tint); break }
     case 'strap': {
       const sides = e.back === -1 ? [1] : [1, -1]
+      // On a stretch garment the strap ends just below the upper edge, which is measured from the neck.
+      const L = e.level, edge = (v: number) => b.nape + 20 * b.k - v - (L?.side ?? 0) * ease((e.x / (b.shoulder[0] * 0.8)) ** 2) - 9, from = L ? edge(L.front) : e.from, to = L ? edge(L.back) : e.to
       for (const s of sides) {
-        let path = b.over(e.x * s, e.from, e.to)
-        if (e.neck) { const f = path[0], top = b.nape + 34 * b.k; path = f ? [f, ...Array.from({ length: 12 }, (_, i) => { const q = i / 11, th = s * mix(0.5, Math.PI, q), y = mix(e.from + 40, top, ease(q * 1.7)); return b.at(y, th, Math.max(b.hang(top, Math.max(y, e.from), th) * (q < 0.5 ? 1 : 0), b.radius(y, th)) + 2) })] : [] }
+        let path = b.over(e.x * s, from, to)
+        if (e.neck) {
+          // Up the chest to the side of the neck, then round its back.
+          const f = path[0], top = b.nape + 30 * b.k, side = b.radius(top, 1.25) * Math.sin(1.25)
+          path = f ? [...Array.from({ length: 16 }, (_, i) => { const q = i / 15, y = mix(e.from, top, q), x = mix(e.x, side, ease(q)); let th = 0.3; for (let j = 0; j < 8; j++) th = Math.asin(Math.min(0.95, x / Math.max(1, b.radius(y, th)))); return b.on(y, s * th, 3) }), ...Array.from({ length: 10 }, (_, i) => b.on(top, s * mix(1.4, Math.PI, i / 9), 3))] : []
+        }
         if (path.length < 2) continue
         const P: V3[] = [], N: V3[] = []
         path.forEach((p, i) => { const a = path[Math.max(0, i - 1)], n = i ? Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) / 14)) : 1; for (let j = 1; j <= n; j++) P.push(i ? [mix(a[0], p[0], j / n), mix(a[1], p[1], j / n), mix(a[2], p[2], j / n)] : p) })

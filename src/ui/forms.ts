@@ -13,7 +13,7 @@ const front = (th: number) => (1 + Math.cos(th)) / 2
 interface Cap { front: number; back: number; high: number; gap?: number; /** Extra width by share of the way up. */ puff?: (t: number, th: number) => number; lean?: number; seams?: number; hem?: boolean; tint?: 'main' | 'trim' | 'lining' }
 
 /** Shapes of accessories that are not draped: hats, scarves, ties, mittens. Lengths in mm. */
-export function buildForm(S: Sheets, b: BodyShape, w: Wearer, name: string, v: number[], flat: Flat[]) {
+export function buildForm(S: Sheets, b: BodyShape, w: Wearer, name: string, v: number[], flat: Flat[], neckline?: (th: number) => V3) {
   const k = b.k, rimF = b.brow + 12 * k, rimB = b.nose - 4 * k
   const rim = (th: number, f = rimF, r = rimB) => mix(r, f, front(th))
   /** A cap from its rim to a top point, never inside the head. */
@@ -51,6 +51,8 @@ export function buildForm(S: Sheets, b: BodyShape, w: Wearer, name: string, v: n
       if (o.folds) R += fall * 16 * (1 + o.len / 500) * Math.sin(th * (o.folds * 2 + 1)) + 4 * clamp01((b.chin - y) / 60) * Math.sin((y / 15) + th * 2)
       R += fall * (o.flare ?? 20)
       const p = b.at(y, th, R)
+      // A sewn-on hood ends in the neckline of the garment.
+      if (neckline) { const e = ease((t - 0.62) / 0.38), q = neckline(th); for (let c = 0; c < 3; c++) p[c] = mix(p[c], q[c] - (c === 1 ? 5 : 0), e) }
       if (o.point) { const q = Math.exp(-(((y - b.brow) / (55 * k)) ** 2)) * (1 - front(th)) ** 4; p[2] -= o.point * k * q; p[1] -= o.point * 0.35 * q }
       return p
     }, { tint: o.tint, hems: [0, 1].slice(1) as [1] })

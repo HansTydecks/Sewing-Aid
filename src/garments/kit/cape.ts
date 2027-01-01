@@ -37,7 +37,7 @@ export function cape(b: Build) {
   } else if (o.collar === 'stand' || o.collar === 'shirt') {
     const h = o.collarH, c = fallCollar(nl / 2, h, h * 0.9, o.collar === 'stand' ? 14 * s : 6)
     b.piece('collar', [curve('outer', c.outer, sa), line('point', c.point[0], c.point[1], sa), curve('neck', c.neck, sa), line('fold', c.fold[0], c.fold[1], 0)], { name: ['Collar', 'Kragen'], fold: 'fold', cut: [{ cloth: 'main', count: 2 }, { cloth: 'interfacing', count: 1 }], labelAt: pt(nl * 0.22, h * 0.5) })
-    b.scene.hulls.push({ from: neckH - 12 * s, to: neckH + h * (o.collar === 'stand' ? 0.9 : 0.55), span: 0.84, at: 0.5, gap: 10, flare: -h * (o.collar === 'stand' ? 0.25 : 0), tint: 'trim' })
+    b.scene.hulls.push({ from: neckH - 12 * s, to: neckH + h * (o.collar === 'stand' ? 0.9 : 0.55), span: h > 70 * s ? 0.6 : 0.84, at: 0.5, gap: h > 70 * s ? 24 : 10, flare: -h * (o.collar === 'stand' ? 0.25 : 0), tint: 'trim' })
     b.step(20, 'collar', ['Make and sew on the collar', 'Kragen nähen und annähen'], [['Iron interfacing to one collar piece, sew both right sides together along the outer edge and the ends, turn and press.', 'Vlieseline auf ein Kragenteil bügeln, beide rechts auf rechts an Außenkante und Enden nähen, wenden und bügeln.'], ['Sew it to the neckline, turn the inner edge under and sew it down by hand.', 'An den Ausschnitt nähen, die innere Kante einschlagen und von Hand annähen.']], { pieces: ['collar'], edges: ['outer', 'neck'] })
   } else {
     b.strip('binding', ['Neck binding', 'Halseinfassung'], nl, 60 * s, { crease: true, sa: 8 })
@@ -80,7 +80,7 @@ function apron(b: Build, s: number) {
   const H = w.waistH, span = Math.min(0.62, (2 * half) / w.hip)
   b.scene.hulls.push({ from: Math.max(8, H - L), to: H + (bibH ? 6 : 0), span, gap: 9, flare: 25, folds: o.full > 5 ? 9 : 0, lines: true })
   if (bibH) b.scene.hulls.push({ from: H, to: H + bibH, span: (2 * top) / w.chest, taper: Math.min(2.4, span / ((2 * top) / w.chest)), gap: 9, lines: true })
-  b.scene.hulls.push({ from: H - 12 * s, to: H + 12 * s, span: 1, gap: 10, tint: 'trim' })
+  b.scene.hulls.push({ from: H - 12 * s, to: H + 12 * s, span: 1, gap: 15, tint: 'trim' })
   if (bibH) b.extra({ k: 'strap', x: top * 0.85, from: H + bibH - 8, to: H + w.backLength + 5 * s, w: 24 * s, lift: 5, tint: 'trim', neck: true })
   if (pk && L > 250 * s) b.extra({ k: 'patch', panel: 'hull', poly: [pt(-PW / 2, H - (py - bibH)), pt(PW / 2, H - (py - bibH)), pt(PW / 2, H - (py - bibH) - PH), pt(-PW / 2, H - (py - bibH) - PH)], lift: 3 })
   b.extra({ k: 'bow', panel: 'hull', at: pt(0, -H), w: 150 * s, tint: 'trim' })
@@ -112,7 +112,7 @@ function draped(b: Build, s: number) {
   const waist = w.waistH, neck = waist + w.backLength
   if (toga) {
     b.step(20, 'wear', ['Drape the toga', 'So wird die Toga gelegt'], [['Lay the straight edge over the left shoulder from behind, so that the front end almost reaches the floor.', 'Die gerade Kante von hinten über die linke Schulter legen, sodass das vordere Ende fast bis zum Boden reicht.'], ['Bring the rest across the back, under the right arm and over the front in deep folds.', 'Den Rest über den Rücken, unter dem rechten Arm hindurch und in tiefen Falten über die Front führen.'], ['Throw the end back over the left shoulder and let it fall down the back. A tunic is worn underneath.', 'Das Ende wieder über die linke Schulter werfen und am Rücken herabfallen lassen. Darunter wird eine Tunika getragen.']])
-    b.scene.hulls.push({ from: 60 * s, to: waist + w.backLength * 0.45, span: 1, gap: 22, flare: 110, folds: 15 }, { from: waist * 0.72, to: waist + w.backLength * 0.62, span: 0.72, at: 0.1, gap: 40, flare: 40, slant: 300 * s, folds: 9 })
+    b.scene.hulls.push({ from: 60 * s, to: waist + w.backLength * 0.45, span: 1, gap: 22, flare: 110, folds: 15 }, { from: waist * 0.72, to: waist + w.backLength * 0.56, span: 0.72, at: 0.1, gap: 32, flare: 40, slant: 300 * s, folds: 9 })
     b.extra({ k: 'strap', x: w.shoulder * 0.27, from: waist + w.backLength * 0.3, to: waist + w.backLength * 0.3, w: 190 * s, lift: 26, back: -1 })
   } else {
     b.step(20, 'wear', ['Wrap the dhoti', 'So wird der Dhoti gewickelt'], [['Hold the middle of the cloth behind your waist and knot the two sides at the front.', 'Die Mitte des Tuchs hinten an die Taille halten und beide Seiten vorn verknoten.'], ['Pleat the left end lengthwise, pass it between the legs and tuck it in at the back.', 'Das linke Ende längs in Falten legen, zwischen den Beinen hindurchführen und hinten einstecken.'], ['Pleat the right end and tuck it in at the front waist.', 'Das rechte Ende in Falten legen und vorn in die Taille stecken.']])

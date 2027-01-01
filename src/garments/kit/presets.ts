@@ -32,7 +32,7 @@ const SECOND: P = { ...SUIT, ...c('lycra'), cut: 'straight', ease: -60, waistFit
 const CLOSE: P = { kind: 'close', ...c('lycra'), ease: 0, sleeve: 'none', sa: 8 }
 const SWIM: P = { ...CLOSE, trim: 'swim alone', lining: true, low: 'brief', top: 'tank', strap: 38, neckDrop: 50, p1: 10, p2: 60 }
 const BRIEF: P = { ...CLOSE, ...c('jersey'), stretch: 50, top: 'none', low: 'brief', trim: 'alone', riseAdj: -30, p1: 10 }
-const CORSET: P = { kind: 'corset', ...c('satin'), parts: 5, p1: 45, p2: 150, p3: 60, p4: 60, hemH: 60, front: 'buttons', lining: true }
+const CORSET: P = { kind: 'corset', ...c('satin'), top: 'strapless', ease: -10, parts: 5, p1: 45, p2: 235, p3: 60, p4: 60, hemH: 60, front: 'buttons', lining: true }
 const CAPE: P = { kind: 'cape', ...c('wool'), item: 'circle', p1: 200, len: 45, collar: 'stand', front: 'open', lining: true }
 const APRON: P = { kind: 'cape', ...c('twill'), item: 'apron', p1: 56, len: 32, pockets: 'wide split' }
 const item = (name: string, cloth: KitCloth, ...v: number[]): P => { const d = RECIPES[name].defaults; return { kind: 'item', item: name, ...c(cloth), ...Object.fromEntries([1, 2, 3, 4, 5].map((i) => ['p' + i, v[i - 1] ?? d[i - 1] ?? 0])) } }
@@ -53,7 +53,7 @@ export const KIT: Record<string, P> = {
   Hoodie: { ...KNIT, collar: 'hood', trim: 'cord', pockets: 'kangaroo', neckWide: 18, neckDrop: 30 },
   Cardigan: { ...KNIT, ease: 110, neck: 'v', neckDrop: 120, front: 'buttons', buttonCount: 6, buttonSize: 15, hem: 'hem', len: 24, pockets: 'hip' },
   Corset: CORSET,
-  Bustier: { ...CORSET, p1: 20, p2: 180, p3: 20, p4: 0, front: 'plain', back: 'zip', hemH: 20, top: 'straps' },
+  Bustier: { ...CORSET, p1: 20, p2: 235, p3: 20, p4: 0, front: 'plain', back: 'zip', hemH: 20, top: 'straps' },
   Bodice: { ...TOP, cut: 'darts', ease: 30, waistFit: 100, sleeve: 'none', strap: 60, neck: 'square', neckDrop: 50, front: 'lace', placketLen: 300, lining: true, len: 4 },
   Waistcoat: { ...VEST, ...c('wool'), pockets: 'welt' },
   Vest: { ...VEST, ease: 110, waistFit: 30, cut: 'straight', neck: 'round', neckDrop: 10, front: 'zip', collar: 'stand', collarH: 45, pockets: 'welt', ...c('quilted'), lining: false, len: 18 },
@@ -113,7 +113,7 @@ export const KIT: Record<string, P> = {
   'Babydoll dress': { ...DRESS, ...c('viscose'), ease: 70, seamUp: 130, sleeve: 'puff', sleeveLen: 25, sleeveWide: 90, cuff: 'elastic', skirt: 'gather', full: 90, skirtLen: 32 },
   'Empire-waist dress': { ...DRESS, ...c('viscose'), seamUp: 140, neck: 'square', neckDrop: 40, skirt: 'gather', full: 60, skirtLen: 92, sleeve: 'puff', sleeveLen: 22, sleeveWide: 60, cuff: 'band', cuffH: 25 },
   'Halter dress': { ...DRESS, neck: 'v', neckDrop: 80, strap: 32, neckWide: 2, skirt: 'circle', skirtLen: 50 },
-  'Strapless dress': { kind: 'close', ...CLOSE, top: 'strapless', low: 'waist', trim: 'skirt', len: 10 },
+  'Strapless dress': { kind: 'close', ...CLOSE, top: 'strapless', low: 'skirt', skirtLen: 48 },
   'Peplum dress': { ...DRESS, ...c('wool'), ease: 50, skirt: 'straight', skirtFlare: 0, skirtLen: 50, trim: 'peplum' },
   'Mermaid dress': { ...DRESS, ...c('satin'), ease: 35, neck: 'v', neckDrop: 70, strap: 45, skirt: 'mermaid', skirtFlare: 900, skirtLen: 97, lining: true },
   'Apron dress': { ...DRESS, neck: 'square', neckDrop: 70, strap: 55, skirt: 'gather', full: 60, skirtLen: 52, trim: 'dirndlApron' },
@@ -145,8 +145,8 @@ export const KIT: Record<string, P> = {
   Poncho: { kind: 'cape', ...c('wool'), item: 'square', len: 42, collar: 'none', front: 'plain', p2: 85 },
   'Duster coat': { ...COAT, ...c('linen'), len: 78, flare: 260, lining: false, buttonCount: 5 },
   'Kimono jacket': { ...ROBE, len: 26, front: 'open', collar: 'band', collarH: 45, sleeveLen: 70, sleeve: 'bag', sleeveWide: 200 },
-  Tailcoat: { ...BLAZER, len: 62, front: 'open', trim: 'curved', pockets: '', collar: 'lapel', ease: 110 },
-  'Morning coat': { ...BLAZER, len: 58, buttonCount: 1, flare: 80, pockets: '', ease: 110 },
+  Tailcoat: { ...BLAZER, len: 62, front: 'open', trim: 'tails', pockets: '', collar: 'lapel', ease: 110 },
+  'Morning coat': { ...BLAZER, len: 58, front: 'open', trim: 'cutaway', flare: 80, pockets: '', ease: 110 },
   'Puffer jacket': { ...JACKET, ...c('quilted'), ease: 260, len: 18, collar: 'stand', collarH: 70, front: 'zip', hem: 'elastic', cuff: 'elastic', pockets: 'welt' },
   'Chore jacket': { ...JACKET, ease: 190, len: 26, pockets: 'chest hip' },
   'Smoking jacket': { ...BLAZER, ...c('brocade'), collar: 'shawl', front: 'wrap', belt: 'tie', pockets: 'hip' },
@@ -215,7 +215,7 @@ export const KIT: Record<string, P> = {
   'Swim shorts': { ...SHORTS, ...c('rain'), legLen: 22, hipEase: 110, hemEase: 190, waistEnd: 'drawstring', pockets: 'side' },
   'One-piece swimsuit': SWIM,
   Bikini: { ...SWIM, apart: true, top: 'bustStraps', riseAdj: -50, neckDrop: 0, p2: 10 },
-  Tankini: { ...SWIM, trim: 'swim', top: 'straps', low: 'hip' },
+  Tankini: { ...SWIM, trim: 'swim', top: 'straps', low: 'hip', neckDrop: 0, p2: 15 },
   Burkini: { ...TOP, ...c('lycra'), ease: 90, waistFit: 40, collar: 'hood', len: 34, flare: 120, lower: 'legs', apart: true, hipEase: 30, kneeEase: 50, hemEase: 60, waistEnd: 'elastic', legLen: 95 },
   'Martial arts uniform': { ...ROBE, ...c('twill'), ease: 220, len: 26, front: 'wrap', collar: 'band', collarH: 45, belt: 'tie', sleeveLen: 85, sleeveWide: 80, lower: 'legs', apart: true, hipEase: 190, kneeEase: 220, hemEase: 220, waistEnd: 'tie', legLen: 90 },
 
@@ -266,8 +266,8 @@ export const KIT: Record<string, P> = {
   'Victorian dress': { ...DRESS, ...c('satin'), ease: 40, collar: 'stand', collarH: 40, sleeve: 'set', sleeveLen: 100, front: 'buttons', buttonCount: 10, back: 'plain', skirt: 'gather', full: 130, skirtLen: 97 },
   'Regency dress': { ...DRESS, ease: 40, seamUp: 150, neck: 'square', neckDrop: 70, sleeve: 'puff', sleeveLen: 24, sleeveWide: 80, cuff: 'band', cuffH: 20, skirt: 'gather', full: 65, skirtLen: 97, back: 'buttons', belt: 'none' },
   'Edwardian walking skirt': { ...SKIRT, ...c('wool'), skirt: 'gores', parts: 7, skirtLen: 92, skirtFlare: 1400 },
-  'Historical corset': { ...CORSET, ...c('brocade'), p1: 50, p2: 170, p3: 90, front: 'buttons', parts: 6 },
-  Stays: { ...CORSET, ...c('linen'), p1: 50, p2: 170, p3: 40, hemH: 120, front: 'lace', parts: 5, top: 'straps' },
+  'Historical corset': { ...CORSET, ...c('brocade'), p1: 50, p2: 235, p3: 90, front: 'buttons', parts: 6 },
+  Stays: { ...CORSET, ...c('linen'), p1: 50, p2: 235, p3: 40, hemH: 120, front: 'lace', parts: 5, top: 'straps' },
   Crinoline: { ...SKIRT, skirt: 'circle', skirtLen: 88, trim: 'hoops alone', waistEnd: 'tie' },
   Bustle: item('bustle', 'cotton', 130, 480),
   'Historical chemise': { ...TUNIC, ease: 260, len: 60, flare: 300, neckWide: 50, neckDrop: 60, sleeveLen: 60, trim: '', sleeveWide: 80 },
@@ -276,7 +276,7 @@ export const KIT: Record<string, P> = {
   'Pirate-style shirt': { ...SHIRT, ...c('linen'), ease: 260, waistFit: 0, sleeve: 'bishop', sleeveWide: 180, front: 'lace', placketLen: 300, collar: 'ruffle', collarH: 60, pockets: '', len: 32, belt: 'sash' },
   Kimono: { ...ROBE, ...c('satin'), ease: 240, len: 92, front: 'wrap', collar: 'band', collarH: 55, sleeveLen: 78, belt: 'obi', sleeve: 'bag', sleeveWide: 420 },
   Yukata: { ...ROBE, ease: 240, len: 90, front: 'wrap', collar: 'band', collarH: 50, sleeveLen: 78, belt: 'sash', sleeve: 'bag', sleeveWide: 340 },
-  Hanbok: { ...TOP, ...c('satin'), ease: 90, waistFit: 0, len: -10, front: 'wrap', collar: 'band', collarH: 40, sleeveWide: 130, trim: 'bow', lower: 'skirt', apart: true, skirt: 'gather', full: 130, skirtLen: 100, riseAdj: 0, waistEnd: 'tie' },
+  Hanbok: { ...TOP, ...c('satin'), ease: 90, waistFit: 0, len: -2, front: 'wrap', collar: 'band', collarH: 40, sleeveWide: 130, trim: 'bow', lower: 'skirt', apart: true, skirt: 'gather', full: 130, skirtLen: 100, riseAdj: 0, waistEnd: 'tie' },
   Hanfu: { ...ROBE, ...c('satin'), ease: 220, len: 92, flare: 400, front: 'wrap', collar: 'band', collarH: 55, sleeveLen: 95, belt: 'sash', sleeve: 'bell', sleeveWide: 480 },
   Cheongsam: { ...DRESS, ...c('satin'), ease: 45, lower: 'none', len: 72, flare: 0, slit: 300, collar: 'stand', collarH: 42, sleeve: 'set', sleeveLen: 18, trim: 'frogs', lining: true },
   'Áo dài': { ...DRESS, ...c('satin'), ease: 50, len: 82, flare: 100, slit: 620, collar: 'stand', collarH: 35, sleeve: 'set', sleeveLen: 100, lower: 'legs', apart: true, hipEase: 120, kneeEase: 300, hemEase: 400, waistEnd: 'elastic' },
@@ -362,7 +362,7 @@ export const KIT: Record<string, P> = {
   'Baby romper': { ...SUIT, ...c('jersey'), child: BABY, ease: 80, waistFit: 0, collar: 'none', front: 'buttons', sleeveLen: 32, hipEase: 120, hemEase: 90, legLen: 40, legEnd: 'elastic', hemDepth: 15, buttonCount: 5, buttonSize: 9 },
   'Baby sleepsuit': { ...SUIT, ...c('jersey'), child: BABY, ease: 90, waistFit: 0, collar: 'none', front: 'buttons', hipEase: 120, kneeEase: 90, hemEase: 60, cuff: 'rib', cuffH: 40, legEnd: 'rib', legEndH: 40, hemDepth: 15, buttonCount: 5, buttonSize: 9 },
   'Baby trousers': { ...SOFT, ...c('jersey'), child: BABY, hipEase: 110, kneeEase: 90, hemEase: 60, legEnd: 'rib', legEndH: 40, waistEnd: 'elastic', bandH: 30, pockets: '' },
-  'Baby dress': { ...DRESS, child: 74, cut: 'straight', ease: 80, waistFit: 0, seamUp: 45, strap: 40, skirt: 'gather', full: 90, skirtLen: 50, back: 'buttons', collar: 'flat', collarH: 35, hemDepth: 20, sleeve: 'puff', sleeveLen: 25, sleeveWide: 30, cuff: 'elastic' },
+  'Baby dress': { ...DRESS, child: 74, cut: 'straight', ease: 80, waistFit: 0, seamUp: 45, strap: 40, skirt: 'gather', full: 60, skirtLen: 50, back: 'buttons', collar: 'flat', collarH: 35, hemDepth: 20, sleeve: 'puff', sleeveLen: 25, sleeveWide: 30, cuff: 'elastic' },
   'Baby cardigan': { ...KNIT, child: BABY, ease: 90, front: 'buttons', hem: 'hem', buttonCount: 5, buttonSize: 11, cuffH: 35, collarH: 18 },
   'Baby bonnet': { ...item('bonnet', 'cotton', 30, 300), child: BABY },
   'Baby mittens': { ...item('babymitten', 'jersey'), child: BABY },
@@ -377,7 +377,7 @@ export const KIT: Record<string, P> = {
   "Children's smock": { ...TOP, child: CHILD, ease: 200, waistFit: 0, len: 34, back: 'buttons', sleeveWide: 30, cuff: 'elastic', pockets: 'hip' },
   "Children's play cape": { ...CAPE, ...c('satin'), child: CHILD, len: 42, p1: 180, collar: 'stand', collarH: 35 },
   'Baby sleeping bag': { ...item('sleepingbag', 'quilted'), child: BABY },
-  'Christening gown': { ...DRESS, ...c('satin'), child: BABY, cut: 'straight', ease: 80, waistFit: 0, seamUp: 45, strap: 40, collar: 'flat', collarH: 30, skirt: 'gather', full: 90, skirtLen: 125, sleeve: 'puff', sleeveLen: 60, sleeveWide: 30, cuff: 'elastic', back: 'buttons', lining: true },
+  'Christening gown': { ...DRESS, ...c('satin'), child: BABY, cut: 'straight', ease: 80, waistFit: 0, seamUp: 45, strap: 40, collar: 'flat', collarH: 30, skirt: 'gather', full: 60, skirtLen: 125, sleeve: 'puff', sleeveLen: 60, sleeveWide: 30, cuff: 'elastic', back: 'buttons', lining: true },
 
   // ---- Accessories
   'Fabric belt': item('belt', 'twill'),

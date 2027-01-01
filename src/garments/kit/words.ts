@@ -24,7 +24,7 @@ export const POCKETS: Record<string, Say> = {
   slant: ['Slanted front', 'Schräge Eingriffe'], scoop: ['Curved front', 'Runde Eingriffe'], side: ['In the side seam', 'In der Seitennaht'], back: ['Back pockets', 'Gesäßtaschen'], cargo: ['Cargo pockets', 'Cargotaschen'], patch: ['Patch pockets', 'Aufgesetzte Taschen'],
 }
 export const TRIMS: Record<string, Say> = {
-  epaulettes: ['Epaulettes', 'Schulterklappen'], braid: ['Braid', 'Borte'], embroidery: ['Embroidery', 'Stickerei'], bow: ['Bow', 'Schleife'], necktie: ['Necktie', 'Krawatte'], curved: ['Curved hem', 'Runder Saum'], cord: ['Cord in the hood', 'Kordel in der Kapuze'], deepHood: ['Deep hood', 'Tiefe Kapuze'],
+  epaulettes: ['Epaulettes', 'Schulterklappen'], braid: ['Braid', 'Borte'], embroidery: ['Embroidery', 'Stickerei'], bow: ['Bow', 'Schleife'], necktie: ['Necktie', 'Krawatte'], curved: ['Curved hem', 'Runder Saum'], tails: ['Tails', 'Frackschöße'], cutaway: ['Slanted front', 'Abgeschrägte Vorderkante'], cord: ['Cord in the hood', 'Kordel in der Kapuze'], deepHood: ['Deep hood', 'Tiefe Kapuze'],
   toggles: ['Toggles', 'Knebel'], frogs: ['Frog fasteners', 'Posamentenverschlüsse'], peplum: ['Peplum', 'Schößchen'], dirndlApron: ['Apron', 'Schürze'],
   creases: ['Pressed creases', 'Bügelfalten'], stripe: ['Side stripes', 'Seitenstreifen'], knees: ['Knee patches', 'Knieverstärkung'], panels: ['Seam lines', 'Teilungsnähte'], skirt: ['Short skirt', 'Röckchen'], fur: ['Edge trim', 'Kantenbesatz'], armslits: ['Arm slits', 'Armschlitze'], hoops: ['Hoops', 'Reifen'],
 }

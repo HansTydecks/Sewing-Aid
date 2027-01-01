@@ -92,7 +92,7 @@ export function KitStep({ draft }: { draft: KitDraft }) {
       {waist}
       {(top || o.kind === 'legs') && <Group title={w(W.extraGroup)}>
         {several('pockets', W.pockets, POCKETS, top ? ['chest', 'chest2', 'flap', 'hip', 'hipflap', 'welt', 'seam', ...(o.front === 'plain' || o.front === 'placket' ? ['kangaroo'] : []), ...(legs ? ['slant', 'back', 'cargo'] : [])] : ['slant', 'scoop', 'side', 'patch', 'back', 'cargo'])}
-        {several('trim', W.trims, TRIMS, top ? ['braid', 'embroidery', 'epaulettes', 'bow', ...(o.collar === 'hood' ? ['cord', 'deepHood'] : []), ...(o.collar === 'shirt' ? ['necktie'] : []), ...(o.front === 'buttons' ? ['toggles', 'frogs'] : []), ...(joined ? [] : ['curved'])] : ['creases', 'stripe', 'knees'])}
+        {several('trim', W.trims, TRIMS, top ? ['braid', 'embroidery', 'epaulettes', 'bow', ...(o.collar === 'hood' ? ['cord', 'deepHood'] : []), ...(o.collar === 'shirt' ? ['necktie'] : []), ...(o.front === 'buttons' ? ['toggles', 'frogs'] : []), ...(joined ? (o.lower === 'skirt' ? ['peplum', 'dirndlApron'] : []) : ['curved']), ...(!joined && o.front === 'open' && o.len > 20 ? ['tails', 'cutaway'] : [])] : ['creases', 'stripe', 'knees'])}
       </Group>}
 
       {o.kind === 'close' && <Group title={S.fitGroup} open>
@@ -102,12 +102,12 @@ export function KitStep({ draft }: { draft: KitDraft }) {
         {o.top === 'tank' && len('strap', W.strap, 15, 90)}
         {(o.low === 'brief' || o.low === 'thong') && pair(len('p1', W.legHigh, -30, 90, { plus: true }), (o.top === 'none' || o.apart) && len('riseAdj', W.riseAdj, -80, 0, { plus: true }))}
         {(o.top === 'tank' || o.top === 'high') && <>{pick('sleeve', W.sleeve, ['none', 'set'])}{o.sleeve !== 'none' && pct('sleeveLen', W.sleeveLen, 10, 105, W.sleeveLenHint)}</>}
-        {flag('lining', W.lining)}{several('trim', W.trims, TRIMS, ['panels', 'skirt'])}
+        {o.low === 'skirt' && pct('skirtLen', W.length, 15, 100, W.waistLength)}{flag('lining', W.lining)}{several('trim', W.trims, TRIMS, o.low === 'skirt' ? ['panels'] : ['panels', 'skirt'])}
       </Group>}
 
       {o.kind === 'corset' && <Group title={S.fitGroup} open>
-        {len('p1', W.reduce, 0, 120)}{pair(len('p2', W.up, 40, 240), len('p3', W.down, 15, 200))}{pair(len('hemH', W.point, 0, 180), len('parts', W.boning, 4, 7, { step: 1, unit: '' }))}{o.back === 'lace' || o.front === 'lace' ? len('p4', W.laceGap, 0, 100) : null}
-        {pick('front', W.front, ['plain', 'buttons', 'lace'])}{pick('back', W.back, ['zip', 'lace'])}
+        {len('p1', W.reduce, 0, 120)}{pair(len('p2', W.up, 40, 280), len('p3', W.down, 15, 200))}{pair(len('hemH', W.point, 0, 180), len('parts', W.boning, 4, 7, { step: 1, unit: '' }))}{o.back === 'lace' || o.front === 'lace' ? len('p4', W.laceGap, 0, 100) : null}
+        {pick('top', W.top, ['strapless', 'straps'])}{pick('front', W.front, ['plain', 'buttons', 'lace'])}{pick('back', W.back, ['zip', 'lace'])}
       </Group>}
 
       {o.kind === 'cape' && <Group title={w(W.kind)} open>

@@ -228,6 +228,8 @@ export class GarmentView {
           if (m >= 0) break
         }
       }
+      // Far beyond the cloth there is no such place: Sheets leaves these points out.
+      if (best < -2) return { p: new THREE.Vector3(), n: N }
       return { p: P.addScaledVector(N, lift), n: N }
     }
   }

@@ -18,7 +18,7 @@ export function close(b: Build) {
   const steps = { top: [] as Pt[], backTop: [] as Pt[] }, brief = o.low === 'brief' || o.low === 'thong', thong = o.low === 'thong'
   const two = o.apart && o.top !== 'none'
   // ---- Lower edge of the trunk piece
-  const lowY = two || o.low === 'bust' ? underY + 12 * s : o.low === 'waist' ? waistY - 15 * s + o.len : o.low === 'hip' ? hipY - 30 * s : 0
+  const lowY = two || o.low === 'bust' ? underY + 12 * s : o.low === 'skirt' ? waistY : o.low === 'waist' ? waistY - 15 * s + o.len : o.low === 'hip' ? hipY - 30 * s : 0
   const legSide = brief ? floor(0) && clamp(hipY - 20 * s - o.p1, waistY + 30 * s, crotchY - 15 * s) : 0, gus = (thong ? 22 : 34) * s, join = crotchY + 12 * s
   const startY = o.top === 'none' || two ? waistY + Math.max(0, -o.riseAdj) : 0
   const legHole = (front: boolean): Pt[] => {
@@ -80,8 +80,21 @@ export function close(b: Build) {
   const strap = o.top === 'straps' || o.top === 'bustStraps', strapL = strap ? (arm + 30 * s) * 2 * 0.95 : 0
   if (strap) b.strip('strap', ['Strap', 'Träger'], 40 * s, strapL, { count: 2, sa: 5, grain: [pt(12 * s, strapL * 0.3), pt(12 * s, strapL * 0.7)] })
   if (o.top === 'halter') b.need(['Hook or snap to close the halter at the neck', 'Haken oder Druckknopf zum Schließen im Nacken'])
+  // A gathered flounce goes round chest and upper arms and holds the top in place.
+  const round = w.chest * 0.96 + w.upperArm * 2
+  if (o.top === 'offShoulder') {
+    b.strip('flounce', ['Flounce', 'Volant'], round * 0.75, 170 * s, { count: 2, sa })
+    b.step(56, 'flounce', ['Sew on the flounce', 'Volant annähen'], [
+      ['Sew the two strips into a ring. Hem the lower edge.', 'Die beiden Streifen zum Ring schließen. Die Unterkante säumen.'],
+      [`Turn the upper edge down 1.5 cm, sew the casing and leave a gap. Pull in ${mm(round * 0.85)} of elastic, 10 mm wide.`, `Die Oberkante 1,5 cm umschlagen, den Tunnel nähen und eine Öffnung lassen. ${mm(round * 0.85)} Gummiband, 10 mm breit, einziehen.`],
+      ['Sew the flounce to the upper edge of the top in the middle of the front and of the back. At the arms it stays free, so that your arms pass through.', 'Den Volant in der vorderen und hinteren Mitte an die Oberkante des Oberteils nähen. An den Armen bleibt er frei, damit die Arme hindurchpassen.'],
+    ], { pieces: ['flounce', 'front'], edges: ['top'] })
+    b.need([`Elastic 10 mm wide for the flounce: ${mm(round * 0.85)}`, `Gummiband, 10 mm breit, für den Volant: ${mm(round * 0.85)}`])
+    b.scene.hulls.push({ from: floor(arm + 90 * s), to: floor(arm - 72 * s), span: 1, arms: true, gap: 7, flare: 26, folds: 22 })
+  }
   const around = (y: number) => at(y) * 4, el: number[] = []
   if (o.top === 'none' || two) el.push(around(startY) * 0.95); if (o.top === 'strapless' || o.top === 'offShoulder' || strap) el.push(around(arm) * 0.95)
+  if (o.low === 'skirt') b.need([`Clear elastic for the waist seam: ${mm(around(waistY))}`, `Framilonband für die Taillennaht: ${mm(around(waistY))}`])
   if (two || o.low === 'bust') el.push(w.under * 0.86); if (brief) el.push(...[1, 2].map(() => (length(legHole(true)) + length(legHole(false)) + 2 * gus) * 0.92))
   if (el.length) b.need([`Elastic 8 to 10 mm wide${has(o.trim, 'swim') ? ' for swimwear' : ''}: ${el.map((v) => mm(v)).join(', ')}`, `${has(o.trim, 'swim') ? 'Badegummi' : 'Gummiband'}, 8 bis 10 mm breit: ${el.map((v) => mm(v)).join(', ')}`])
   if (has(o.trim, 'clips')) { b.need(['4 garter straps with clips', '4 Strapshalter mit Clips']); b.step(70, 'clips', ['Attach the garter straps', 'Strapse annähen'], [['Sew two straps to the lower edge at the front and two at the back, above the middle of each thigh.', 'Zwei Strapse vorn und zwei hinten an die Unterkante nähen, über der Mitte jedes Oberschenkels.']]) }
@@ -93,16 +106,24 @@ export function close(b: Build) {
   if (o.top !== 'none') b.scene.skins.push({ ...common, top: tops(), low: two ? { kind: 'level', from: 'neck', at: lowY } : lowEdge, sleeve: o.sleeve === 'none' ? undefined : sleeve, seams: has(o.trim, 'panels') ? [0.45] : undefined })
   if (brief && (two || o.top === 'none')) b.scene.skins.push({ ...common, top: { kind: 'floor', front: H(startY + 8 * s), back: H(startY - 4 * s) }, low: lowEdge })
   if (!brief && o.top === 'none') b.scene.skins.push({ ...common, top: { kind: 'floor', front: H(startY), back: H(startY) }, low: { kind: 'level', from: 'neck', at: lowY } })
-  if (strap) b.extra({ k: 'strap', x: Math.min(w.chest * 0.095, w.shoulder / 2 - 45 * s), from: H(arm - 24 * s), to: H(arm + o.p2), w: 10 * s, lift: 3.5 })
+  const edge = strap && o.top !== 'none' ? tops() : null
+  if (strap) b.extra({ k: 'strap', level: edge?.kind === 'level' ? { front: edge.front, back: edge.back, side: edge.side ?? 0 } : undefined, x: Math.min(w.chest * 0.095, w.shoulder / 2 - 45 * s), from: H(arm - 24 * s), to: H(arm + o.p2), w: 10 * s, lift: 3.5 })
   b.scene.focus = o.top === 'none' ? 'lower' : brief ? 'whole' : 'upper'
   b.scene.alone = b.scene.alone || has(o.trim, 'alone')
   // A short skirt over a leotard
-  if (o.low === 'skirt' || has(o.trim, 'skirt') || has(o.trim, 'tutu')) {
-    const tutu = has(o.trim, 'tutu'), r = (around(waistY + 40 * s) / 2 / Math.PI), L = (tutu ? 340 : 260) * s, layers = tutu ? 7 : 1, seg = (a: number, d: number) => pt(Math.sin(a) * d, Math.cos(a) * d)
+  const dress = o.low === 'skirt'
+  if (dress || has(o.trim, 'skirt') || has(o.trim, 'tutu')) {
+    const tutu = has(o.trim, 'tutu'), r = around(dress ? waistY : waistY + 40 * s) / 2 / Math.PI, L = dress ? Math.min((w.waistH * o.skirtLen) / 100, b.fabric / 2 - r - 30) : (tutu ? 340 : 260) * s, layers = tutu ? 7 : 1, seg = (a: number, d: number) => pt(Math.sin(a) * d, Math.cos(a) * d)
     const arc = (R: number, back = false) => Array.from({ length: 25 }, (_, i) => seg((Math.PI / 2) * (back ? 1 - i / 24 : i / 24), R))
-    b.piece('overSkirt', [curve('waist', arc(r), sa), line('side', seg(Math.PI / 2, r), seg(Math.PI / 2, r + L), sa), curve('hem', arc(r + L, true), 0), line('fold', seg(0, r + L), seg(0, r), 0)], { name: tutu ? ['Tulle ring', 'Tüllring'] : ['Skirt', 'Röckchen'], fold: 'fold', count: 2 * layers, pair: false, cloth: tutu ? 'contrast' : 'main', labelAt: seg(0.7, r + L / 2), grain: [seg(0.15, r + 25), pt(seg(0.15, r + 25).x, r + L * 0.8)] })
-    b.scene.hulls.push(tutu ? { from: H(waistY + 62 * s), to: H(waistY + 38 * s), span: 1, gap: 6, flare: L * 0.95, folds: 34, tint: 'trim' } : { from: H(waistY + 40 * s + L * 0.85), to: H(waistY + 30 * s), span: 1, gap: 6, flare: L * 0.5, folds: 14, tint: 'trim' })
-    b.step(66, 'overskirt', tutu ? ['Gather and sew on the tulle', 'Tüll kräuseln und annähen'] : ['Sew on the skirt', 'Röckchen annähen'], [tutu ? [`Cut ${layers} rings of tulle, each 2 cm smaller than the one above, and gather their inner edges to the hip line.`, `${layers} Tüllringe schneiden, jeder 2 cm kleiner als der darüber, und die inneren Kanten auf die Hüftlinie einkräuseln.`] : ['Close the side seams of the skirt. The cut edge of stretch fabric does not fray and can stay raw.', 'Die Seitennähte des Röckchens schließen. Die Schnittkante von Stretchstoff franst nicht und darf offen bleiben.'], tutu ? ['Sew the rings on one above the other, 1 cm apart, the smallest lowest. Hold the layers together with loose hand stitches.', 'Die Ringe im Abstand von 1 cm übereinander aufnähen, den kleinsten zuunterst. Die Lagen mit lockeren Handstichen verbinden.'] : ['Mark the line 4 cm below the waist and sew the skirt on with a zigzag stitch that stretches.', 'Die Linie 4 cm unter der Taille markieren und das Röckchen mit dehnbarem Zickzackstich annähen.']], { pieces: ['overSkirt'] })
+    b.piece('overSkirt', [curve('waist', arc(r), sa), line('side', seg(Math.PI / 2, r), seg(Math.PI / 2, r + L), sa), curve('hem', arc(r + L, true), 0), line('fold', seg(0, r + L), seg(0, r), 0)], { name: tutu ? ['Tulle ring', 'Tüllring'] : dress ? ['Skirt', 'Rock'] : ['Skirt', 'Röckchen'], fold: 'fold', count: 2 * layers, pair: false, cloth: tutu ? 'contrast' : 'main', labelAt: seg(0.7, r + L / 2), grain: [seg(0.15, r + 25), pt(seg(0.15, r + 25).x, r + L * 0.8)] })
+    if (dress) b.scene.hulls.push({ from: H(waistY + L * 0.94), to: H(waistY) + 3, span: 1, gap: 4, flare: Math.min(190, L * 0.3), folds: 14 })
+    else b.scene.hulls.push(tutu ? { from: H(waistY + 62 * s), to: H(waistY + 38 * s), span: 1, gap: 6, flare: L * 0.95, folds: 34, tint: 'trim' } : { from: H(waistY + 40 * s + L * 0.85), to: H(waistY + 30 * s), span: 1, gap: 6, flare: L * 0.5, folds: 14, tint: 'trim' })
+    if (dress) b.step(52, 'overskirt', ['Sew on the skirt', 'Rock annähen'], [
+      ['Close the side seams of the skirt. Mark quarters on its waist edge and on the lower edge of the top.', 'Die Seitennähte des Rocks schließen. Viertel an der Taillenkante und an der Unterkante des Oberteils markieren.'],
+      ['Pin top and skirt together, right sides facing, and sew with a zigzag stitch or overlocker. Sew clear elastic into this seam: it carries the weight of the skirt.', 'Oberteil und Rock rechts auf rechts stecken und mit Zickzackstich oder Overlock nähen. Framilonband in diese Naht mitfassen: Es trägt das Gewicht des Rocks.'],
+      ['Let the dress hang for a day, even out the lower edge and hem it narrowly, or leave it raw: knit fabric does not fray.', 'Das Kleid einen Tag hängen lassen, die Unterkante begradigen und schmal säumen oder offen lassen: Maschenware franst nicht.'],
+    ], { pieces: ['overSkirt', 'front'], edges: ['waist', 'hem'] })
+    else b.step(66, 'overskirt', tutu ? ['Gather and sew on the tulle', 'Tüll kräuseln und annähen'] : ['Sew on the skirt', 'Röckchen annähen'], [tutu ? [`Cut ${layers} rings of tulle, each 2 cm smaller than the one above, and gather their inner edges to the hip line.`, `${layers} Tüllringe schneiden, jeder 2 cm kleiner als der darüber, und die inneren Kanten auf die Hüftlinie einkräuseln.`] : ['Close the side seams of the skirt. The cut edge of stretch fabric does not fray and can stay raw.', 'Die Seitennähte des Röckchens schließen. Die Schnittkante von Stretchstoff franst nicht und darf offen bleiben.'], tutu ? ['Sew the rings on one above the other, 1 cm apart, the smallest lowest. Hold the layers together with loose hand stitches.', 'Die Ringe im Abstand von 1 cm übereinander aufnähen, den kleinsten zuunterst. Die Lagen mit lockeren Handstichen verbinden.'] : ['Mark the line 4 cm below the waist and sew the skirt on with a zigzag stitch that stretches.', 'Die Linie 4 cm unter der Taille markieren und das Röckchen mit dehnbarem Zickzackstich annähen.']], { pieces: ['overSkirt'] })
   }
 
   // ---- Steps

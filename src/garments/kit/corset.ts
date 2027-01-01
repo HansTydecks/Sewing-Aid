@@ -5,15 +5,17 @@ import { has, type Say } from './options'
 
 /** Boned bodices cut in narrow vertical panels. p1 waist reduction, p2 height above the waist, p3 below it, p4 lacing gap, parts panels per half. */
 export function corset(b: Build) {
-  const { w, o } = b, n = Math.round(clamp(o.parts, 3, 7)), sa = o.sa, gap = o.p4, up = o.p2 || w.backLength * 0.5, down = o.p3 || 110, over = up > w.backLength * 0.42
+  const { w, o } = b, n = Math.round(clamp(o.parts, 3, 7)), sa = o.sa, gap = o.p4, up = Math.min(o.p2 || w.backLength * 0.5, w.backLength * 0.62), down = o.p3 || 110, over = up > w.backLength * 0.42
   const bustF = (over ? w.chest : w.under) + o.ease, waistF = w.waist - o.p1, hipAt = w.waist + (w.hip - w.waist) * clamp(down / w.hipDepth, 0, 1.05) + 10
+  // Above the fullest part the top narrows again.
+  const above = over ? up - w.backLength * 0.485 : 0, topF = above > 15 ? 0.965 : 1
   const half = (v: number, i: number, back = 0) => ((v - gap) / 2) * (1 / n + back)
   const names: string[] = []
   let x0 = 0
   for (let i = 0; i < n; i++) {
     // Front panels take a little more at the bust, the back ones at the hips.
     const t = i / (n - 1), B = half(bustF, i, over ? (0.5 - t) * 0.06 : 0), W = half(waistF, i), H = half(hipAt, i, (t - 0.5) * 0.05), point = i === 0 ? o.hemH * 0.5 : 0, next = i === 0 ? 0 : 0
-    const side = (s: number) => sideCurve([pt((s * B) / 2, 0), pt((s * W) / 2, up), pt((s * H) / 2, up + down)])
+    const side = (s: number) => sideCurve([pt((s * B * topF) / 2, 0), ...(topF < 1 ? [pt((s * B) / 2, above)] : []), pt((s * W) / 2, up), pt((s * H) / 2, up + down)])
     const topL = over ? Math.max(0, 18 * Math.sin(Math.PI * clamp(t * 2.2, 0, 1))) : 0, topR = over ? Math.max(0, 18 * Math.sin(Math.PI * clamp(((i + 1) / (n - 1)) * 2.2, 0, 1))) : 0
     const R = side(1), L = side(-1).reverse()
     R[0] = pt(R[0].x, -topR + (i === n - 1 ? 0 : 0)); L[L.length - 1] = pt(L[L.length - 1].x, -topL)
@@ -47,7 +49,7 @@ export function corset(b: Build) {
   if (o.lower === 'none') b.scene.focus = 'upper'
   b.scene.alone = has(o.trim, 'alone')
   // ---- Flat drawing
-  const Bq = bustF / 4, Wq = waistF / 4, Hq = hipAt / 4, sd = sideCurve([pt(Bq, 0), pt(Wq, up), pt(Hq, up + down)]), poly = [pt(0, over ? 8 : 0), pt(Bq * 0.5, over ? -14 : 0), ...sd, pt(0, up + down + o.hemH * 0.5)]
+  const Bq = bustF / 4, Wq = waistF / 4, Hq = hipAt / 4, sd = sideCurve([pt(Bq * topF, 0), ...(topF < 1 ? [pt(Bq, above)] : []), pt(Wq, up), pt(Hq, up + down)]), poly = [pt(0, over ? 8 : 0), pt(Bq * 0.5, over ? -14 : 0), ...sd, pt(0, up + down + o.hemH * 0.5)]
   b.flat.push({ poly: [...poly, ...poly.slice(1, -1).reverse().map((p) => pt(-p.x, p.y))], fill: 'right', lines: [-0.66, -0.33, 0, 0.33, 0.66].map((r) => [pt(Bq * r, 0), pt(Wq * r, up), pt(Hq * r, up + down)]) })
   Object.assign(b.finished, { chest: over ? bustF : 0, waist: waistF, hip: 0, length: len })
   if (o.p1 > w.waist * 0.09) b.check('warn', 'reduction', [`The corset narrows the waist by ${mm(o.p1)}. For a first corset stay below ${mm(w.waist * 0.07)}.`, `Das Korsett verengt die Taille um ${mm(o.p1)}. Bleib beim ersten Korsett unter ${mm(w.waist * 0.07)}.`])

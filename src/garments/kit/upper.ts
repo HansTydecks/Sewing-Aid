@@ -130,11 +130,18 @@ export function upper(b: Build, joined: boolean): Upper {
   const shell: Record<string, Edge[]> = {}, seams: Seam[] = [], sew = sewer(seams)
   const opens = o.front === 'open'
   const roundFront = has(o.trim, 'curved')
+  // Tailcoats end at the waist in front, morning coats slant away from there.
+  const away = opens && !joined && endY > waistY + 200 * s ? (has(o.trim, 'tails') ? 'tails' : has(o.trim, 'cutaway') ? 'cutaway' : null) : null, awayY = waistY + 45 * s
+  const awayLine = (sideX: number, d = 0): Pt[] => {
+    const a = pt(sideX * (away === 'tails' ? 0.62 : 0.55), endY + d), c = pt(0, awayY + d)
+    return away === 'tails' ? [a, pt(sideX * 0.74, awayY + d + 30 * s), pt(sideX * 0.7, awayY + d + 22 * s), c] : bezier(a, pt(a.x, lerp(a, c, 0.55).y), pt(a.x * 0.75, c.y + 18 * s), c, 30)
+  }
   if (opens) {
     const e = shellHalf(true).filter((x) => x.name !== 'fold')
     // The fronts hang free from the neck down.
     const bottom = e.find((x) => x.name === hemName)!
-    if (roundFront) { const a = bottom.pts[0], from = lerp(a, pt(0, endY), 0.25); bottom.pts = [a, from]; e.shift(); e.push(curve('neckline', bezier(from, pt(0, endY), pt(-4, depth * 0.9), neckP, 30), sa)) }
+    if (away) { const a = bottom.pts[0], q = awayLine(a.x); bottom.pts = [a, q[0]]; e.push(curve('open', [...q, nf[0]], sa)) }
+    else if (roundFront) { const a = bottom.pts[0], from = lerp(a, pt(0, endY), 0.25); bottom.pts = [a, from]; e.shift(); e.push(curve('neckline', bezier(from, pt(0, endY), pt(-4, depth * 0.9), neckP, 30), sa)) }
     else e.push(line('open', pt(0, endY), nf[0], sa))
     shell.frontR = e.map((x) => ({ ...x, name: x.name + 'R' }))
     shell.frontL = mirrorPanel(shell.frontR, (n) => n.replace(/R$/, 'L'))
@@ -184,7 +191,9 @@ export function upper(b: Build, joined: boolean): Upper {
     if (!split) return { edges: [curve('neckline', nf, sa), ...top, hem(flatBottom), line('fold', pt(0, fy(endY)), nf[0], 0)], fold: 'fold' }
     const end = pt(-ext, fy(endY)), bot = hem(ext ? [...flatBottom, end] : flatBottom)
     const edgeSa = o.front === 'zip' ? 15 : o.front === 'buttons' && shirtBand ? 4 * ext : sa
-    if (roundFront && opens) { const from = lerp(side[side.length - 1], pt(0, fy(endY)), 0.25); return { edges: [...top, hem([side[side.length - 1], from]), curve('neckline', bezier(from, pt(0, fy(endY)), pt(-4, depth * 0.9), neckP, 30), sa)] } }
+    if (away) { const a = side[side.length - 1], q = awayLine(a.x, lowBy); bot.pts = [a, q[0]]; end.y = q[q.length - 1].y; top.push(bot, curve('tails', q, 15, true)) }
+    const last = away ? [] : [bot]
+    if (roundFront && opens && !away) { const from = lerp(side[side.length - 1], pt(0, fy(endY)), 0.25); return { edges: [...top, hem([side[side.length - 1], from]), curve('neckline', bezier(from, pt(0, fy(endY)), pt(-4, depth * 0.9), neckP, 30), sa)] } }
     if (o.front === 'wrap') return { edges: [curve('neckline', bezier(pt(-ext, breakY + lowBy), pt(-ext * 0.5, lerp(pt(0, breakY + lowBy), neckP, 0.25).y), pt(neckX * 0.6, lerp(pt(0, breakY + lowBy), neckP, 0.62).y), neckP, 30), sa), ...top, bot, line('front', end, pt(-ext, breakY + lowBy), sa)] }
     if (low) {
       const B = pt(-ext, breakY), roll = unit(sub(pt(neckX - 16 * s, neckP.y - 8 * s), B)), n = pt(roll.y, -roll.x), lw = (o.collar === 'shawl' ? 62 : 78) * s * (o.collarH / 40)
@@ -192,18 +201,18 @@ export function upper(b: Build, joined: boolean): Upper {
       if (o.collar === 'shawl') {
         // The collar grows out of the front and carries on round the back of the neck.
         const back = length(nb), up = add(neckP, mul(unit(pt(0.12, -1)), back)), outer = add(up, pt(-lw, 4 * s))
-        return { edges: [line('neckline', up, neckP, sa), ...top, bot, line('front', end, B, sa), curve('roll', bezier(B, add(B, add(mul(roll, 90 * s), mul(n, lw * 0.9))), add(outer, pt(-6 * s, back + 30 * s)), outer, 30), sa), line('centreCollar', outer, up, sa)] }
+        return { edges: [line('neckline', up, neckP, sa), ...top, ...last, line('front', end, B, sa), curve('roll', bezier(B, add(B, add(mul(roll, 90 * s), mul(n, lw * 0.9))), add(outer, pt(-6 * s, back + 30 * s)), outer, 30), sa), line('centreCollar', outer, up, sa)] }
       }
       const tip = add(add(B, mul(roll, length([B, gorge]) * 0.93)), mul(n, lw))
-      return { edges: [curve('neckline', [tip, gorge, neckP], sa), ...top, bot, line('front', end, B, sa), curve('lapel', bezier(B, add(B, add(mul(roll, 40 * s), mul(n, 6 * s))), lerp(tip, B, 0.35), tip, 20), sa)] }
+      return { edges: [curve('neckline', [tip, gorge, neckP], sa), ...top, ...last, line('front', end, B, sa), curve('lapel', bezier(B, add(B, add(mul(roll, 40 * s), mul(n, 6 * s))), lerp(tip, B, 0.35), tip, 20), sa)] }
     }
-    return { edges: [curve('neckline', ext ? [pt(-ext, nf[0].y), ...nf] : nf, sa), ...top, bot, { ...line('front', end, pt(-ext, nf[0].y), edgeSa), hem: shirtBand }] }
+    return { edges: [curve('neckline', ext ? [pt(-ext, nf[0].y), ...nf] : nf, sa), ...top, ...last, { ...line('front', end, pt(-ext, nf[0].y), edgeSa), hem: shirtBand }] }
   }
   const FE = frontEdges(), frontPiece = b.piece('front', FE.edges, {
     name: ['Front', 'Vorderteil'], fold: FE.fold, count: split ? 2 : 1, marks: dartMarks(true), labelAt: pt(half(true) * 0.55, (depth + Math.min(waistY, endY)) / 2), grain: [pt(half(true) * 0.28, depth + 15 * s), pt(half(true) * 0.28, Math.max(depth + 40 * s, Math.min(endY - 20, depth + 260)))],
     notches: [...(bare ? [] : [{ edge: 'armhole', at: length(af) * 0.55 }]), ...(waistY < endY - 40 ? [{ edge: 'side', at: waistY - depth + lowBy }] : [])],
   })
-  if (split && !roundFront) frontPiece.marks.push({ kind: 'line', from: pt(0, fy(endY) - 5), to: pt(0, (vFront ? breakY : neckFront) + 5), label: 'centre' })
+  if (split && !roundFront && !away) frontPiece.marks.push({ kind: 'line', from: pt(0, fy(endY) - 5), to: pt(0, (vFront ? breakY : neckFront) + 5), label: 'centre' })
 
   // ---- Back
   const backSplit = o.back !== 'plain', backSide = pieceSide(false), bHem = bottomLine(backSide)
@@ -298,10 +307,11 @@ export function upper(b: Build, joined: boolean): Upper {
   // ---- Facings
   if (faced) {
     const e = FE.edges, neck = e.find((x) => x.name === 'neckline')!, fw = 65 * s, botX = Math.min(half(true) * 0.5, fw)
-    const inner = roundFront ? null : bezier(pt(botX, fy(endY)), pt(botX, lerp(pt(0, fy(endY)), pt(0, depth), 0.6).y), pt(Math.min(half(true) * 0.45, fw + 15), depth * 0.9), lerp(neckP, shoulder, 0.55), 24)
+    const low_ = away ? pt(0, fy(awayY)) : pt(0, fy(endY)), botY = low_.y
+    const inner = roundFront ? null : bezier(pt(botX, botY), pt(botX, lerp(low_, pt(0, depth), 0.6).y), pt(Math.min(half(true) * 0.45, fw + 15), depth * 0.9), lerp(neckP, shoulder, 0.55), 24)
     if (inner) b.piece('frontFacing', [
-      neck, line('shoulder', neckP, lerp(neckP, shoulder, 0.55), sa), curve('inner', [...inner].reverse(), 0), joined ? line('waist', pt(botX, fy(endY)), pt(-ext, fy(endY)), sa) : line('hem', pt(botX, fy(endY)), pt(-ext, fy(endY)), o.hemDepth, true), ...e.filter((x) => ['front', 'lapel', 'roll', 'centreCollar'].includes(x.name)),
-    ], { name: ['Front facing', 'Vorderer Beleg'], cut: [{ cloth: 'main', count: 2, pair: true }, { cloth: 'interfacing', count: 2, pair: true }], labelAt: pt((botX - ext) / 2, (depth + endY) / 2), grain: [pt(-ext * 0.5 + 6, depth + 30 * s), pt(-ext * 0.5 + 6, Math.max(depth + 60 * s, endY - 30))] })
+      neck, line('shoulder', neckP, lerp(neckP, shoulder, 0.55), sa), curve('inner', [...inner].reverse(), 0), joined ? line('waist', pt(botX, botY), pt(-ext, botY), sa) : line(away ? 'end' : 'hem', pt(botX, botY), pt(-ext, botY), away ? sa : o.hemDepth, !away), ...e.filter((x) => ['front', 'lapel', 'roll', 'centreCollar'].includes(x.name)),
+    ], { name: ['Front facing', 'Vorderer Beleg'], cut: [{ cloth: 'main', count: 2, pair: true }, { cloth: 'interfacing', count: 2, pair: true }], labelAt: pt((botX - ext) / 2, (depth + botY) / 2), grain: [pt(-ext * 0.5 + 6, depth + 30 * s), pt(-ext * 0.5 + 6, Math.max(depth + 60 * s, botY - 30))] })
   }
   const needBackFacing = (faced && !knit) || (o.collar === 'none' && !knit)
   if (needBackFacing) {
@@ -468,6 +478,7 @@ function steps(b: Build, u: Upper, x: { useDarts: boolean; withBust: boolean; yo
   if (o.cuff === 'rib' && !x.bare || (x.ribH && o.hem === 'rib')) b.step(62, 'ribs', ['Sew on the ribbing', 'Bündchen annähen'], [['Sew the short ends of each ribbing strip together and fold it lengthwise, wrong sides together.', 'Die kurzen Enden jedes Bündchenstreifens zusammennähen und ihn längs links auf links falten.'], ['Mark quarters on ribbing and garment. Pin right sides together and stretch the ribbing evenly while you sew.', 'Viertel an Bündchen und Kleidungsstück markieren. Rechts auf rechts stecken und das Bündchen beim Nähen gleichmäßig dehnen.'], u.split && ['With an open front the hem ribbing stays open too: close its ends level with the front edges.', 'Bei offener Front bleibt auch das Saumbündchen offen: Die Enden bündig mit den vorderen Kanten schließen.']], { pieces: ['cuff', 'waistband'].filter((i) => b.pieces.some((p) => p.id === i)), edges: ['top', 'bottom'] })
   if (x.ribH && o.hem === 'band') b.step(64, 'hemBand', ['Sew on the hem band', 'Saumbund annähen'], [['Iron interfacing to the band and fold it lengthwise.', 'Vlieseline auf den Bund bügeln und ihn längs falten.'], ['Gather the lower edge of the garment a little, sew the outer layer of the band to it, turn the inner layer under and sew it down.', 'Die Unterkante leicht einkräuseln, die äußere Bundlage annähen, die innere einschlagen und feststeppen.']], { pieces: ['waistband'], edges: ['top'] })
   const hems = !x.joined && !x.ribH, sleeveHem = !x.bare && (o.cuff === 'hem' || o.cuff === 'elastic')
+  if (b.pieces.some((p) => p.edges.some((e) => e.name === 'tails'))) b.step(78, 'tails', ['Hem the front edges of the tails', 'Vordere Kanten der Schöße säumen'], [['Below the facing, turn the front edge to the inside by 1.5 cm and press. Clip the allowance at the corners and curves so that it lies flat.', 'Unterhalb des Belegs die vordere Kante 1,5 cm nach innen bügeln. Die Zugabe an Ecken und Rundungen einschneiden, damit sie flach liegt.'], ['Sew it down by hand with small stitches, or catch it in the lining.', 'Mit kleinen Handstichen annähen oder im Futter mitfassen.']], { pieces: ['front'], edges: ['tails'] })
   if (hems || sleeveHem) b.step(80, 'hems', ['Sew the hems', 'Säume nähen'], [
     hems && o.hem === 'hem' && [`Turn up ${mm(o.hemDepth)} at the lower edge${knit ? '' : ', fold the raw edge under'}, press and sew.`, `An der Unterkante ${mm(o.hemDepth)} umschlagen${knit ? '' : ', die Schnittkante einschlagen'}, bügeln und nähen.`],
     sleeveHem && o.cuff === 'hem' && [`Do the same at the sleeves, ${mm(o.hemDepth)}.`, `An den Ärmeln genauso, ${mm(o.hemDepth)}.`],
