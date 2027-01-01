@@ -30,7 +30,7 @@ export const en = {
   },
 
   person: {
-    title: 'Who is it for?', name: 'Name', figure: 'Base figure', female: 'Female', male: 'Male', tone: 'Mannequin',
+    title: 'Who is it for?', name: 'Name', figure: 'Base figure', female: 'Female', male: 'Male', tone: 'Skin tone',
     main: 'The four you need', mainHint: 'Measure over underwear, tape level and snug but not tight. Tap a field to see where the tape goes.',
     more: 'More measurements', moreHint: 'These are estimated from the four above. Replace any you can measure: the fit gets better with each one.',
     estimated: 'estimated', useEstimate: 'Use the estimate',
@@ -39,7 +39,7 @@ export const en = {
     missed: (k: string, want: string, got: string) => `${k}: you entered ${want} cm, the figure has ${got} cm. The pattern still uses your number.`,
   },
   measure: {
-    height: 'Height', chest: 'Chest', waist: 'Waist', hip: 'Hips', highBust: 'High bust', neck: 'Neck', shoulder: 'Shoulder width',
+    height: 'Height', chest: 'Chest', waist: 'Waist', hip: 'Hips', underbust: 'Underbust', highBust: 'High bust', neck: 'Neck', shoulder: 'Shoulder width',
     backLength: 'Back length', armLength: 'Arm length', upperArm: 'Upper arm', wrist: 'Wrist', head: 'Head',
   },
   how: {
@@ -47,6 +47,7 @@ export const en = {
     chest: 'Around the fullest part of the chest or bust, tape level across the back, arms hanging down.',
     waist: 'Around the narrowest part of the trunk. Bend sideways: the crease shows where it is.',
     hip: 'Around the fullest part of the bottom, feet together.',
+    underbust: 'Keep the tape level and snug around the ribs directly below the bust.',
     highBust: 'Around the trunk directly under the arms, above the bust. It shows how much of the chest is bust.',
     neck: 'Around the base of the neck, where a close necklace would lie. One finger fits under the tape.',
     shoulder: 'Across the back from one shoulder bone to the other, over the base of the neck.',

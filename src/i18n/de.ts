@@ -18,7 +18,7 @@ export const de: Dict = {
   },
 
   person: {
-    title: 'Für wen ist es?', name: 'Name', figure: 'Grundfigur', female: 'Weiblich', male: 'Männlich', tone: 'Puppe',
+    title: 'Für wen ist es?', name: 'Name', figure: 'Grundfigur', female: 'Weiblich', male: 'Männlich', tone: 'Hautton',
     main: 'Diese vier Maße brauchst du', mainHint: 'Über der Unterwäsche messen, das Maßband waagerecht und anliegend, aber nicht eng. Tippe auf ein Feld, um zu sehen, wo das Maßband liegt.',
     more: 'Weitere Maße', moreHint: 'Diese Werte sind aus den vier Maßen oben geschätzt. Ersetze alle, die du messen kannst: Mit jedem passt es besser.',
     estimated: 'geschätzt', useEstimate: 'Schätzwert nehmen',
@@ -27,7 +27,7 @@ export const de: Dict = {
     missed: (k, want, got) => `${k}: eingegeben ${want} cm, die Figur hat ${got} cm. Der Schnitt rechnet trotzdem mit deinem Maß.`,
   },
   measure: {
-    height: 'Körpergröße', chest: 'Brustumfang', waist: 'Taillenumfang', hip: 'Hüftumfang', highBust: 'Oberbrustumfang', neck: 'Halsumfang', shoulder: 'Schulterbreite',
+    height: 'Körpergröße', chest: 'Brustumfang', waist: 'Taillenumfang', hip: 'Hüftumfang', underbust: 'Unterbrustumfang', highBust: 'Oberbrustumfang', neck: 'Halsumfang', shoulder: 'Schulterbreite',
     backLength: 'Rückenlänge', armLength: 'Armlänge', upperArm: 'Oberarmumfang', wrist: 'Handgelenk', head: 'Kopfumfang',
   },
   how: {
@@ -35,6 +35,7 @@ export const de: Dict = {
     chest: 'Um die stärkste Stelle der Brust, das Band am Rücken waagerecht, die Arme hängen locker.',
     waist: 'Um die schmalste Stelle des Rumpfes. Beuge dich zur Seite: Die Falte zeigt, wo sie ist.',
     hip: 'Um die stärkste Stelle des Gesäßes, die Füße stehen zusammen.',
+    underbust: 'Direkt unter der Brust waagerecht messen, ohne einzuschnüren.',
     highBust: 'Direkt unter den Achseln um den Rumpf, oberhalb der Brust. Daran sieht man, wie viel vom Brustumfang Büste ist.',
     neck: 'Um den Halsansatz, wo eine enge Kette liegen würde. Ein Finger passt unter das Band.',
     shoulder: 'Hinten von einem Schulterknochen zum anderen, über den Halsansatz.',

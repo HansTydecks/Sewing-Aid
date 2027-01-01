@@ -1,3 +1,4 @@
+import { Model } from './Lingerie'
 import { useEffect, useRef, useState } from 'react'
 import type { MeasureKey } from '../body/measurements'
 import { tapeLine } from '../body/solve'
@@ -9,7 +10,6 @@ import { Stage } from './stage'
 import { entryOf } from '../garments/catalogue'
 import type { Shirt } from './useShirt'
 
-export const TONES = ['#d9c3ae', '#f0d9c4', '#c99f7d', '#95694a', '#5b3e2e', '#c9cdca']
 type Mode = 'fabric' | 'fit' | 'body'
 type View = 'front' | 'side' | 'back'
 
@@ -24,7 +24,11 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), garment = useRef<GarmentView | null>(null)
   const [broken, setBroken] = useState(false), [modes, setModes] = useState<Record<string, Mode>>({ person: 'body', shirt: 'fabric' })
   const [view, setView] = useState<View>('front'), [whole, setWhole] = useState(true)
-  const { fit, person, draft, m } = shirt, mode = 'cups' in draft ? 'body' : modes[step] ?? 'fabric'
+  const { fit, person, draft, m } = shirt
+  const lingerie = 'cups' in draft ? draft : undefined
+  const [solo,setSolo]=useState(false)
+  const mode = lingerie ? 'body' : modes[step] ?? 'fabric'
+  const lower = !!lingerie && !lingerie.cups
 
   useEffect(() => {
     try { stage.current = new Stage(host.current!); garment.current = new GarmentView(); stage.current.garment.add(garment.current.group) }
@@ -33,14 +37,21 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
   }, [])
 
   useEffect(() => { setWhole(step === 'person') }, [step])
-  useEffect(() => { stage.current?.look(view, true, !whole) }, [view, whole])
-
-  const colours = { backdrop: '', floor: '#1d7161', skin: TONES[person.tone ?? 0] ?? TONES[0], layer: '#46524e' }
   useEffect(() => {
-    if (!stage.current || !fit.data || !fit.body) return
-    stage.current.setBody(fit.body.body.positions, fit.data.vertices, fit.data.triangles, fit.body.layer, colours)
-  }, [fit.body, fit.data, broken])
-  useEffect(() => { stage.current?.setColors(colours) }, [person.tone])
+    stage.current?.frame(m.height,lower)
+    stage.current?.look(view, true, !whole)
+  }, [view, whole, lower,m.height,step])
+
+  useEffect(() => {
+    const a=stage.current?.appearance
+    if (!a || !fit.data || !fit.body) return
+    const figure=fit.body.m.figure
+    a.update(fit.data,fit.body.body,{...person,figure}).catch(()=>setBroken(true))
+  }, [fit.body,fit.data,person.hair,person.hairColour])
+  useEffect(() => { stage.current?.appearance.tone(person.tone) },[person.tone])
+  useEffect(() => {
+    stage.current?.appearance.dress(step==='shirt'?lingerie:undefined, look, fit.body?.m.figure ?? person.figure)
+  },[step,lingerie,look,fit.body,person.figure])
 
   useEffect(() => {
     const s = stage.current, g = garment.current
@@ -63,7 +74,10 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
   const gradient = `linear-gradient(90deg, ${FIT_STOPS.map((s) => `${s.color} ${((s.at + 1) / 2) * 100}%`).join(', ')})`
 
   return (
-    <section className="room" aria-label={t.view.label}>
+    <>
+    {lingerie && step==='shirt' && (solo||broken) && <div className="keep"><Model d={lingerie} />{!broken && <button className="chip onBody" onClick={()=>setSolo(false)}>{lang==='de'?'Am Körper':'On person'}</button>}</div>}
+    <section className="room" aria-label={t.view.label} hidden={!!lingerie && step==='shirt' && (solo||broken)}>
+      {lingerie && step==='shirt' && <div className="over top"><button type="button" className="chip" onClick={()=>setSolo(true)}>{lang==='de'?'Einzeln ansehen':'View garment alone'}</button></div>}
       <div ref={host} className="stage" role="img" aria-label={t.view.alt(person.name || t.people.unnamed, entryOf(draft.options.garment)[lang])} />
       <div className="over top" hidden={'cups' in draft}>
         <Choice hideLabel label={t.view.label} value={mode} onChange={(v) => setModes({ ...modes, [step]: v })}
@@ -73,7 +87,8 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
       {message && <p className="message">{message}</p>}
       <div className="over bottom">
         {mode === 'fit' && <div className="legend"><span>{t.view.loose}</span><i style={{ background: gradient }} /><span>{t.view.tight}</span></div>}
-        {step === 'shirt' && <p className="facts">{facts.map(({ k, v, body }) => <span key={k}>{t.pattern.size[k]} {cm(lang, body, 0)} → <b>{cm(lang, v, 0)} {t.cm}</b> ({signed(lang, Math.round((v - body) / 10) * 10)})</span>)}</p>}
+        {step==='shirt' && lingerie && <p className="facts">{lang==='de'?'Stilvorschau · keine Passformsimulation':'Style preview · fit is not simulated'}</p>}
+        {step === 'shirt' && !lingerie && <p className="facts">{facts.map(({ k, v, body }) => <span key={k}>{t.pattern.size[k]} {cm(lang, body, 0)} → <b>{cm(lang, v, 0)} {t.cm}</b> ({signed(lang, Math.round((v - body) / 10) * 10)})</span>)}</p>}
         <div className="turns">
           <Choice hideLabel label={t.view.drag} value={view} onChange={(v) => { setView(v); stage.current?.look(v, true, !whole) }}
             options={[{ id: 'front', name: t.view.front }, { id: 'side', name: t.view.side }, { id: 'back', name: t.view.back }]} />
@@ -81,5 +96,6 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
         </div>
       </div>
     </section>
+    </>
   )
 }

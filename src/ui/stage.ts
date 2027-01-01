@@ -1,7 +1,8 @@
+import { Appearance } from './appearance'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
-export interface StageColors { backdrop: string; floor: string; skin: string; layer: string }
+
 
 /** The fitting room: camera, light, floor and mannequin. Garments are added by garmentView. World units are metres. */
 export class Stage {
@@ -10,7 +11,8 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30)
   readonly controls: OrbitControls
   readonly garment = new THREE.Group()
-  private body?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  readonly appearance = new Appearance(()=>this.draw())
+  private lower = false
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>
   private queued = false
   private height = 1.7
@@ -43,7 +45,7 @@ export class Stage {
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(0.62, 72), new THREE.MeshStandardMaterial({ roughness: 1 }))
     this.floor.rotation.x = -Math.PI / 2
     this.floor.receiveShadow = true
-    this.scene.add(this.floor, this.garment)
+    this.scene.add(this.floor, this.garment, this.appearance.group)
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enablePan = false
@@ -57,52 +59,14 @@ export class Stage {
     this.resize()
   }
 
-  setColors(c: StageColors) {
-    this.floor.material.color.set(c.floor)
-    if (this.body) {
-      this.body.material.color.set(c.skin)
-      ;(this.body.material.userData.layer as { value: THREE.Color }).value.set(c.layer)
-    }
-    this.draw()
-  }
-
-  setBody(positions: Float32Array, vertices: number, triangles: Uint16Array, layerEdge: Float32Array, colors: StageColors) {
-    const pos = new Float32Array(vertices * 3)
-    for (let i = 0; i < pos.length; i++) pos[i] = positions[i] / 1000
-    if (!this.body) {
-      const layer = { value: new THREE.Color(colors.layer) }
-      const mat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 })
-      mat.userData.layer = layer
-      mat.onBeforeCompile = (s) => {
-        s.uniforms.uLayer = layer
-        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLayer; varying float vLayer;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = aLayer;')
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLayer; varying float vLayer;')
-          .replace('#include <color_fragment>', '#include <color_fragment>\nfloat w = fwidth(vLayer); diffuseColor.rgb = mix(diffuseColor.rgb, uLayer, smoothstep(-w, w, vLayer));')
-      }
-      const geo = new THREE.BufferGeometry()
-      geo.setIndex(new THREE.BufferAttribute(triangles, 1))
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-      this.body = new THREE.Mesh(geo, mat)
-      this.body.castShadow = this.body.receiveShadow = true
-      this.scene.add(this.body)
-    }
-    const g = this.body.geometry
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    g.setAttribute('aLayer', new THREE.BufferAttribute(layerEdge, 1))
-    g.computeVertexNormals(); g.computeBoundingSphere()
-    let top = 0
-    for (let i = 1; i < pos.length; i += 3) top = Math.max(top, pos[i])
-    const changed = Math.abs(top - this.height) > 0.001
-    this.height = top
-    this.setColors(colors)
-    if (changed) this.controls.target.y = this.targetY()
-    this.controls.update()
-    this.draw()
+  frame(height:number, lower:boolean) {
+    this.floor.material.color.set('#1d7161')
+    this.height=height/1000
+    this.lower=lower
   }
 
   private zoomed = true
-  private targetY() { return this.height * (this.zoomed ? 0.68 : 0.5) }
+  private targetY() { return this.height * (this.zoomed ? (this.lower ? .51 : .73) : .5) }
 
   /** Turns the camera to a named view; zoomed frames the upper body. */
   look(view: 'front' | 'side' | 'back', animate = true, zoomed = this.zoomed) {
@@ -144,12 +108,13 @@ export class Stage {
     this.draw()
   }
 
-  showBody(on: boolean) { if (this.body) this.body.visible = on; this.draw() }
+
 
   dispose() {
     cancelAnimationFrame(this.anim)
     this.watch.disconnect()
     this.controls.dispose()
+    this.appearance.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }
