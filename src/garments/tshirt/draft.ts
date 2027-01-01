@@ -23,6 +23,7 @@ export interface TshirtDraft extends Draft {
   buttons: number[]
   buttonhole: number
   neckSeam: number
+  collarShell: Edge[] | null
   shoulderY: number
 }
 
@@ -249,7 +250,7 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
       sew(n1, 'neckline' + s, 'neckband', n1 + s)
       sew(n2, 'neckline' + s, 'neckband', n2 + s, true)
     }
-    sew('neckband', 'endR', 'neckband', 'endL')
+    sew('neckband', 'endR', 'neckband', 'endL', true)
   }
 
   // ---- Button placket
@@ -295,6 +296,7 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
   }
 
   // ---- One-piece polo collar, half on the fold at centre back
+  let collarShell: Edge[] | null = null
   if (o.collar) {
     const H = o.collarHeight, rise = 9, want = lf + lb
     const neckEdge = (x: number) => bezier(pt(0, H), pt(x * 0.45, H), pt(x * 0.75, H - rise * 0.55), pt(x, H - rise), 32)
@@ -314,6 +316,7 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
       notches: [{ edge: 'neck', at: lf }], marks: [], labelAt: pt(x * 0.58, H * 0.5),
     }
     pieces.push(collar)
+    collarShell = unfold(collar)
   }
 
   // ---- Checks in terms of the wearer
@@ -328,5 +331,5 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
     sleeve: sleeveLen, upperArm: arm, cuff, neck: neckSeam, opening, shoulder: length([neckP, shoulder]),
     armholeDepth: depth, capHeight: cap.h, neckDepth: neckFront, waistY, hipY, hemWidth: widthAt(hemY) * 4,
   }
-  return { pieces, checks, finished, options: o, shell, seams, buttons, buttonhole, neckSeam, shoulderY: sub(shoulder, neckP).y }
+  return { pieces, checks, finished, options: o, shell, seams, buttons, buttonhole, neckSeam, collarShell, shoulderY: sub(shoulder, neckP).y }
 }

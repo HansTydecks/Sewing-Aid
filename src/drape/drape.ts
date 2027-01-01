@@ -1,0 +1,293 @@
+import type { Edge } from '../pattern/piece'
+import { lerp, type Pt } from '../pattern/geom'
+import type { Seam } from '../garments/types'
+import { landmark, type BodyData } from '../body/mesh'
+import type { Body } from '../body/solve'
+import { perimeter, trunkLoop } from '../body/tape'
+import { Cloth, type Fabric } from './cloth'
+import { withCollar } from './collar'
+import { locate, meshPanels, type PanelMesh } from './mesh'
+import { BodyField, vertexNormals } from './sdf'
+
+export interface DrapeInput {
+  shell: Record<string, Edge[]>
+  seams: Seam[]
+  /** Pattern y of the body's nape: the neck point of the shoulder is this far above it. */
+  nape: number
+  armholeDepth: number
+  hemDepth: number
+  /** Crosswise fabric stretch in percent. */
+  stretch: number
+  bandSoft: number
+  collar: { edges: Edge[]; height: number } | null
+}
+
+/** A draped garment ready to draw. One vertex per panel vertex, so each panel keeps its own pattern coordinates. */
+export interface Draped {
+  panels: { name: string; start: number; count: number; triStart: number; triCount: number }[]
+  /** metres */
+  positions: Float32Array
+  normals: Float32Array
+  /** pattern millimetres */
+  uv: Float32Array
+  triangles: Uint32Array
+  /** Stretch of the cloth, 0.05 = 5 % longer than on the pattern. */
+  strain: Float32Array
+  /** Distance from the skin in metres. */
+  gap: Float32Array
+  edges: Record<string, number[]>
+  stats: { vertices: number; steps: number; speed: number }
+  /** Index of the sewn vertex behind each panel vertex: equal numbers are stitched together. */
+  sewn: Uint32Array
+}
+
+interface Welded { map: Uint32Array; count: number; tris: Uint32Array; rest: Float32Array; soft: Float32Array; hem: Uint8Array }
+
+const offsets = (m: PanelMesh[]) => { let o = 0; return m.map((p) => { const s = o; o += p.points.length; return s }) }
+
+function seamPairs(panels: PanelMesh[], seams: Seam[]) {
+  const off = offsets(panels), at = new Map(panels.map((p, i) => [p.name, i]))
+  const pairs: { a: number; b: number }[] = []
+  for (const s of seams) {
+    const i = at.get(s.a.panel)!, j = at.get(s.b.panel)!
+    const A = panels[i].edges[s.a.edge], B0 = panels[j].edges[s.b.edge]
+    if (!A || !B0) throw new Error(`Seam ${s.a.panel}.${s.a.edge} / ${s.b.panel}.${s.b.edge} has no edge`)
+    // Left halves are mirrored, so both of their edges run the other way and still match each other.
+    const B = s.b.reverse ? [...B0].reverse() : B0
+    A.forEach((v, k) => pairs.push({ a: off[i] + v, b: off[j] + B[k] }))
+  }
+  return pairs
+}
+
+function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft, hemDepth }: DrapeInput): Welded {
+  const off = offsets(panels), total = panels.reduce((s, p) => s + p.points.length, 0)
+  const parent = Uint32Array.from({ length: total }, (_, i) => i)
+  const find = (i: number) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
+  for (const { a, b } of pairs) { const x = find(a), y = find(b); if (x !== y) parent[Math.max(x, y)] = Math.min(x, y) }
+  const map = new Uint32Array(total), ids = new Map<number, number>()
+  for (let i = 0; i < total; i++) { const r = find(i); if (!ids.has(r)) ids.set(r, ids.size); map[i] = ids.get(r)! }
+  const tris: number[] = [], rest: number[] = [], soft: number[] = [], hem: number[] = []
+  panels.forEach((p, i) => {
+    // The turned-up hem is two layers: heavier, and it resists curling.
+    const h = Object.entries(p.edges).filter(([k]) => k.startsWith('hem')).flatMap(([, v]) => v.map((q) => p.points[q].y))
+    const from = h.length ? Math.min(...h) - hemDepth : Infinity
+    p.tris.forEach((t) => {
+    hem.push((p.points[t[0]].y + p.points[t[1]].y + p.points[t[2]].y) / 3 > from ? 1 : 0)
+    tris.push(...t.map((v) => map[off[i] + v]))
+    for (const v of t) rest.push(p.points[v].x / 1000, p.points[v].y / 1000)
+    soft.push(p.name === 'neckband' ? bandSoft : 1)
+    })
+  })
+  return { map, count: ids.size, tris: Uint32Array.from(tris), rest: Float32Array.from(rest), soft: Float32Array.from(soft), hem: Uint8Array.from(hem) }
+}
+
+/** Puts the flat panels around the body before sewing: front and back as a tube, sleeves round the arms, band at the neck. */
+function place(panels: PanelMesh[], pairs: { a: number; b: number }[], input: DrapeInput, d: BodyData, body: Body, field: BodyField): Float32Array {
+  const off = offsets(panels), total = panels.reduce((s, p) => s + p.points.length, 0), pos = new Float32Array(total * 3)
+  const hps = (body.levels.nape + input.nape) / 1000
+  const mm = (n: string) => landmark(d, body.positions, n).map((v) => v / 1000) as [number, number, number]
+  const S = mm('l-shoulder'), E = mm('l-elbow'), W = mm('l-hand')
+  const depth = input.armholeDepth / 1000
+
+  // Clearance tube from the body's own cross-sections.
+  const rows: { y: number; a: number; z: number; b: number }[] = []
+  let widest = 0
+  for (let y = hps - depth - 0.01; y > hps - 1.1 && y > 0.3; y -= 0.03) {
+    const l = trunkLoop(body.positions, d.triangles, y * 1000)
+    if (!l.length) break
+    // Below the crotch the loop is a single leg; the shirt must still be placed round both.
+    const size = perimeter(l)
+    if (size < widest * 0.72) break
+    widest = Math.max(widest, size)
+    const xs = l.map((q) => Math.abs(q[0])), zs = l.map((q) => q[1])
+    const z0 = Math.min(...zs) / 1000, z1 = Math.max(...zs) / 1000
+    rows.push({ y, a: Math.max(...xs) / 1000, z: (z0 + z1) / 2, b: (z1 - z0) / 2 })
+  }
+  const tube = (y: number) => rows[Math.min(rows.length - 1, Math.max(0, Math.round((rows[0].y - y) / 0.03)))]
+  const set = (i: number, x: number, y: number, z: number) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z }
+
+  panels.forEach((p, pi) => {
+    const o = off[pi]
+    if (p.name === 'front' || p.name === 'back') {
+      const s = p.name === 'front' ? 1 : -1
+      const sideAt = halfWidth(p, 'sideR')
+      const sh = p.points[p.edges.shoulderR[p.edges.shoulderR.length - 1]], np = p.points[p.edges.shoulderR[0]]
+      const slope = (sh.y - np.y) / (sh.x - np.x)
+      p.points.forEach((q, i) => {
+        const x = q.x / 1000, y = hps - q.y / 1000, r = tube(y)
+        const phi = Math.max(-1, Math.min(1, q.x / sideAt(q.y))) * (Math.PI / 2)
+        const A = r.a + 0.02, B = r.b + 0.03
+        const below = (q.y - Math.max(0, np.y + (Math.abs(q.x) - np.x) * slope)) / 1000
+        const t = Math.min(1, Math.max(0, below / (depth * 0.75)))
+        const k = Math.min(1, Math.max(0, q.y / 1000 / depth)) ** 2
+        const X = x * (1 - k) + A * Math.sin(phi) * k
+        let Z = r.z * k + S[2] * (1 - k) + s * (B * Math.cos(phi) * k + (B * Math.sqrt(t) * 0.9 + 0.004) * (1 - k))
+        const Y = y + 0.012 * (1 - t)
+        for (let n = 0; n < 60 && field.sample(X, Y, Z) < 0.008; n++) Z += s * 0.006
+        set(o + i, X, Y, Z)
+      })
+    } else if (p.name.startsWith('sleeve')) {
+      const sx = p.name === 'sleeveR' ? 1 : -1
+      const bones = [S, E, W]
+      const len = [0, 1].map((k) => Math.hypot(...[0, 1, 2].map((c) => bones[k + 1][c] - bones[k][c])))
+      const dirs = [0, 1].map((k) => [0, 1, 2].map((c) => (bones[k + 1][c] - bones[k][c]) / len[k]))
+      const wide = Math.max(...p.points.map((q) => q.x)) - Math.min(...p.points.map((q) => q.x))
+      const R = Math.max(body.measured.upperArm / 2000 / Math.PI + 0.012, wide / 2000 / Math.PI)
+      const halves = { front: halfWidth(p, 'underFront'), back: halfWidth(p, 'underBack') }
+      const deep = Math.min(...p.edges.underFront.map((v) => p.points[v].y))
+      p.points.forEach((q, i) => {
+        // The tube tapers with the sleeve. Otherwise the narrow cuff would start as a gutter and its seam be pulled through the wrist.
+        const taper = Math.min(1, Math.max(0, (q.y - deep) / 80))
+        const half = (q.x * sx > 0 ? halves.front : halves.back)(q.y)
+        const th = ((q.x * sx) / 1000 / R) * (1 - taper) + ((q.x * sx) / half) * 3.05 * taper, t = q.y / 1000 - 0.012
+        // Follow the arm round the elbow with a soft bend.
+        const bend = Math.min(1, Math.max(0, (t - len[0]) / 0.18 + 0.5)), ax = dirs[0].map((v, c) => v + (dirs[1][c] - v) * bend)
+        const al = Math.hypot(ax[0], ax[1], ax[2]); for (let c = 0; c < 3; c++) ax[c] /= al
+        // Distance walked along the forearm, eased in over the same stretch as the bend.
+        const past = bend < 1 ? bend * bend * 0.09 : t - len[0]
+        const C = [0, 1, 2].map((c) => S[c] + dirs[0][c] * (t - past) + dirs[1][c] * past)
+        const ol = Math.hypot(ax[0], ax[1]), out = [-ax[1] / ol, ax[0] / ol, 0]
+        const fw = [ax[1] * out[2] - ax[2] * out[1], ax[2] * out[0] - ax[0] * out[2], ax[0] * out[1] - ax[1] * out[0]]
+        const fs = fw[2] > 0 ? 1 : -1
+        let r = R + (half / 1000 / Math.PI + 0.004 - R) * taper
+        const at = (k: number) => C[k] + r * (out[k] * Math.cos(th) + fs * fw[k] * Math.sin(th))
+        for (let n = 0; n < 15 && field.sample(at(0), at(1), at(2)) < 0.006; n++) r += 0.004
+        set(o + i, sx * at(0), at(1), at(2))
+      })
+    }
+  })
+  // The neckband starts on the neckline it is sewn to and stands up from there.
+  const bi = panels.findIndex((p) => p.name === 'neckband')
+  if (bi >= 0) {
+    const p = panels[bi], o = off[bi], anchor = new Map<number, number>()
+    for (const { a, b } of pairs) {
+      if (b >= o && b < o + p.points.length && !(a >= o && a < o + p.points.length)) anchor.set(b - o, a)
+    }
+    const rim = [...anchor.keys()].sort((a, b) => p.points[a].x - p.points[b].x)
+    p.points.forEach((q, i) => {
+      let k = rim.findIndex((v) => p.points[v].x >= q.x)
+      if (k < 1) k = k === 0 ? 1 : rim.length - 1
+      const u = rim[k - 1], v = rim[k], a = anchor.get(u)! * 3, b = anchor.get(v)! * 3
+      const t = Math.max(0, Math.min(1, (q.x - p.points[u].x) / (p.points[v].x - p.points[u].x || 1)))
+      const P = [0, 1, 2].map((c) => pos[a + c] + (pos[b + c] - pos[a + c]) * t)
+      const up = -q.y / 1000
+      P[1] += up
+      for (let n = 0; n < 30 && up > 0 && field.sample(P[0], P[1], P[2]) < 0.006; n++) { const l = Math.hypot(P[0], P[2]) || 1; P[0] += (P[0] / l) * 0.004; P[2] += (P[2] / l) * 0.004 }
+      set(o + i, P[0], P[1], P[2])
+    })
+  }
+  return pos
+}
+
+/** Half width of a panel at pattern height y, read from its side edge; above the edge it stays constant. */
+function halfWidth(p: PanelMesh, name: string) {
+  const pts: Pt[] = p.edges[name].map((i) => p.points[i]).sort((a, b) => a.y - b.y)
+  return (y: number) => {
+    if (y <= pts[0].y) return Math.abs(pts[0].x)
+    for (let i = 1; i < pts.length; i++) if (y <= pts[i].y) return Math.abs(lerp(pts[i - 1], pts[i], (y - pts[i - 1].y) / (pts[i].y - pts[i - 1].y)).x)
+    return Math.abs(pts[pts.length - 1].x)
+  }
+}
+
+const HANG = 2.5, BEND = 0.01
+
+export interface Quality { coarse: number; fine: number }
+export const QUALITY: Quality = { coarse: 24, fine: 12 }
+
+export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: Draped) => void, quality = QUALITY): Draped {
+  const metres = Float32Array.from(body.positions, (v) => v / 1000)
+  const field = BodyField.build(metres, d.triangles, d.vertices, Math.max(0, body.levels.hip / 1000 - 0.32))
+  const fabric: Fabric = { weight: 0.18, stiffness: 100 * (30 / Math.max(8, input.stretch)), bend: BEND }
+
+  // ---- Sew with a coarse mesh
+  const A = meshPanels(input.shell, input.seams, quality.coarse), pa = seamPairs(A, input.seams)
+  const loose = weld(A, [], input)
+  const sew = new Cloth(place(A, pa, input, d, body, field), loose.tris, loose.rest, fabric, loose.soft, loose.hem)
+  sew.seams = pa
+  const start = Float32Array.from(pa, ({ a, b }) => Math.hypot(...[0, 1, 2].map((k) => sew.pos[a * 3 + k] - sew.pos[b * 3 + k])))
+  sew.damping = 12; sew.gravity = 1; sew.friction = 0.02
+  let steps = 0
+  const closing = 160
+  for (let i = 0; i < closing + 60; i++) {
+    const k = Math.max(0, 1 - i / closing)
+    sew.seamGap = start.map((g) => g * k * k)
+    sew.step(1 / 400, field, 0.9); steps++
+  }
+  const wa = weld(A, pa, input)
+  const rough = new Cloth(merge(sew.pos, wa), wa.tris, wa.rest, fabric, wa.soft, wa.hem)
+  // The cloth is light and hangs slowly: with full gravity the solver would let it sag several percent, which real jersey does not.
+  rough.damping = 4; rough.gravity = HANG
+  for (let i = 0; i < 260; i++) { rough.step(1 / 400, field); steps++ }
+  onStage?.(finish(A, wa, rough, field, steps))
+
+  // ---- Carry the shape over to a fine mesh and let it settle
+  const B = meshPanels(input.shell, input.seams, quality.fine), pb = seamPairs(B, input.seams), wb = weld(B, pb, input)
+  const off = offsets(A), spread = new Float32Array(B.reduce((s, p) => s + p.points.length, 0) * 3)
+  let o = 0
+  B.forEach((p, i) => locate(A[i], p.points).forEach(({ tri, w }) => {
+    for (let k = 0; k < 3; k++) spread[o * 3 + k] = tri.reduce((s, v, c) => s + w[c] * rough.pos[wa.map[off[i] + v] * 3 + k], 0)
+    o++
+  }))
+  const fine = new Cloth(merge(spread, wb), wb.tris, wb.rest, fabric, wb.soft, wb.hem)
+  fine.damping = 6; fine.gravity = HANG
+  for (let i = 0; i < 420; i++) { if (i === 250) fine.damping = 14; fine.step(1 / 600, field); steps++ }
+  const shirt = finish(B, wb, fine, field, steps)
+  return input.collar ? withCollar(shirt, input.collar, field) : shirt
+}
+
+function merge(pos: Float32Array, w: Welded): Float32Array {
+  const out = new Float32Array(w.count * 3), n = new Uint16Array(w.count)
+  w.map.forEach((m, i) => { n[m]++; for (let k = 0; k < 3; k++) out[m * 3 + k] += pos[i * 3 + k] })
+  for (let m = 0; m < w.count; m++) for (let k = 0; k < 3; k++) out[m * 3 + k] /= n[m]
+  return out
+}
+
+function finish(panels: PanelMesh[], w: Welded, c: Cloth, field: BodyField, steps: number): Draped {
+  const total = w.map.length, off = offsets(panels), tris: number[] = [], info: Draped['panels'] = [], edges: Draped['edges'] = {}
+  const shared: number[] = [], g = new Float64Array(3), P = c.pos
+  panels.forEach((p, i) => {
+    info.push({ name: p.name, start: off[i], count: p.points.length, triStart: tris.length, triCount: p.tris.length * 3 })
+    // A panel drawn from its wrong side is turned over, judged by whether it faces away from the body.
+    let out = 0
+    const at = (v: number) => w.map[off[i] + v] * 3
+    for (const t of p.tris) {
+      const [A, B, C] = t.map(at)
+      const ux = P[B] - P[A], uy = P[B + 1] - P[A + 1], uz = P[B + 2] - P[A + 2], vx = P[C] - P[A], vy = P[C + 1] - P[A + 1], vz = P[C + 2] - P[A + 2]
+      field.sample(P[A], P[A + 1], P[A + 2], g)
+      const l = Math.hypot(g[0], g[1], g[2]) || 1
+      out += ((uy * vz - uz * vy) * g[0] + (uz * vx - ux * vz) * g[1] + (ux * vy - uy * vx) * g[2]) / l
+    }
+    for (const t of p.tris) {
+      const u = out >= 0 ? t : [t[0], t[2], t[1]]
+      for (const v of u) { tris.push(off[i] + v); shared.push(w.map[off[i] + v]) }
+    }
+    for (const k in p.edges) edges[p.name + '.' + k] = p.edges[k].map((v) => off[i] + v)
+  })
+  const wn = vertexNormals(c.pos, shared, w.count), ws = strains(c, w)
+  const positions = new Float32Array(total * 3), normals = new Float32Array(total * 3), uv = new Float32Array(total * 2), strain = new Float32Array(total), gap = new Float32Array(total)
+  panels.forEach((p, i) => p.points.forEach((q, v) => {
+    const o = off[i] + v, m = w.map[o]
+    for (let k = 0; k < 3; k++) { positions[o * 3 + k] = c.pos[m * 3 + k]; normals[o * 3 + k] = wn[m * 3 + k] }
+    uv[o * 2] = q.x; uv[o * 2 + 1] = q.y; strain[o] = ws[m]
+    gap[o] = field.sample(c.pos[m * 3], c.pos[m * 3 + 1], c.pos[m * 3 + 2])
+  }))
+  return { panels: info, positions, normals, uv, triangles: Uint32Array.from(tris), strain, gap, edges, stats: { vertices: w.count, steps, speed: c.speed() }, sewn: w.map }
+}
+
+/** Stretch round the body (crosswise on the pattern) per vertex, averaged over the triangles around it. */
+function strains(c: Cloth, w: Welded): Float32Array {
+  const sum = new Float32Array(w.count), area = new Float32Array(w.count), p = c.pos
+  for (let t = 0; t < w.tris.length; t += 3) {
+    const r = w.rest, o = t * 2
+    const ux = r[o + 2] - r[o], uy = r[o + 3] - r[o + 1], vx = r[o + 4] - r[o], vy = r[o + 5] - r[o + 1], det = ux * vy - uy * vx
+    if (Math.abs(det) < 1e-12) continue
+    const a = w.tris[t] * 3, b = w.tris[t + 1] * 3, q = w.tris[t + 2] * 3, F = [0, 0, 0, 0, 0, 0]
+    for (let k = 0; k < 3; k++) {
+      const e1 = p[b + k] - p[a + k], e2 = p[q + k] - p[a + k]
+      F[k] = (e1 * vy - e2 * uy) / det; F[k + 3] = (e2 * ux - e1 * vx) / det
+    }
+    const top = Math.hypot(F[0], F[1], F[2]) - 1, A = Math.abs(det)
+    for (const v of [w.tris[t], w.tris[t + 1], w.tris[t + 2]]) { sum[v] += top * A; area[v] += A }
+  }
+  return sum.map((s, i) => (area[i] ? s / area[i] : 0))
+}

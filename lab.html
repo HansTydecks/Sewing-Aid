@@ -1,7 +1,0 @@
-<!doctype html><meta charset="utf8"><style>body{margin:0;display:flex;flex-wrap:wrap;background:#dfe3df}div{width:300px;height:520px}</style><script type="module">
-import {Stage} from '/src/ui/stage.ts'; import {loadBody} from '/src/body/mesh.ts'; import {solveBody,baseLayer} from '/src/body/solve.ts'; import {measurementsOf} from '/src/body/measurements.ts'
-const d=await loadBody('/'); const C={backdrop:'#dfe3df',floor:'#c9cec8',skin:'#cdb8a5',layer:'#7d8a86'}
-const L=[['female',1680,880,720,960],['female',1650,1240,1120,1300],['male',1800,1000,880,1000],['male',1750,1350,1400,1300],['female',1550,1400,1300,1450]]
-for(const view of ['front','side']) for(const [figure,height,chest,waist,hip] of L){const h=document.createElement('div');document.body.append(h);const s=new Stage(h);const m=measurementsOf({id:'',name:'',figure,measured:{},required:{height,chest,waist,hip}});const b=solveBody(d,m);s.setBody(b.positions,d.vertices,d.triangles,baseLayer(d,figure).edge,C);s.look(view,false,false)}
-setTimeout(()=>document.title='ready',500)
-</script>
