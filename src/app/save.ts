@@ -8,6 +8,8 @@ export async function saveFile(filename: string, data: Blob): Promise<'saved' | 
     try { await downloads.save({ filename, data }); return 'saved' }
     catch (e) { if (/declin|denied|cancel/i.test(`${(e as { code?: string }).code ?? ''} ${(e as Error).message ?? ''}`)) return 'declined'; throw e }
   }
+  // Inside Claude an ordinary download is blocked without a word, so report it instead.
+  if (host?.use) throw new Error('downloads unavailable')
   const url = URL.createObjectURL(data), a = document.createElement('a')
   a.href = url; a.download = filename
   document.body.append(a); a.click(); a.remove()
