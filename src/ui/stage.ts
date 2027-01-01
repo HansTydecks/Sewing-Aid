@@ -125,6 +125,21 @@ export class Stage {
     step()
   }
 
+  private tapes = new THREE.Group()
+  /** Lays a tape measure on the body: a flat band along the given line (mm). */
+  showTape(t: { points: [number, number, number][]; closed: boolean } | null, color = '#ffd21f') {
+    if (!this.tapes.parent) this.scene.add(this.tapes)
+    this.tapes.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } })
+    this.tapes.clear()
+    if (t && t.points.length > 1) {
+      const P = t.points.map((p) => new THREE.Vector3(p[0] / 1000, p[1] / 1000, p[2] / 1000))
+      const curve = new THREE.CatmullRomCurve3(P, t.closed, 'centripetal')
+      const g = new THREE.TubeGeometry(curve, 160, 0.0055, 8, t.closed)
+      this.tapes.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.6, emissive: color, emissiveIntensity: 0.35 })))
+    }
+    this.draw()
+  }
+
   showBody(on: boolean) { if (this.body) this.body.visible = on; this.draw() }
 
   resize() {

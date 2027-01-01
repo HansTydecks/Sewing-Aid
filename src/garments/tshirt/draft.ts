@@ -179,7 +179,8 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
       line('underBack', hemL, pt(-cap.wb, cap.h), sa),
     ],
     cut: [{ cloth: 'main', count: 2, pair: true }],
-    grain: [pt(centre, 30), pt(centre, sleeveLen - 15)],
+    // Beside the label, in the lower half of the sleeve where there is room.
+    grain: [pt(centre - cuff * 0.34, Math.min(cap.h * 0.9, sleeveLen - 70)), pt(centre - cuff * 0.34, sleeveLen - 12)],
     notches: [
       { edge: 'capFront', at: 0 },
       { edge: 'capFront', at: length(af) * 0.55 * (1 + CAP_EASE) },
@@ -234,7 +235,7 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
       grain: [pt(L * 0.3, 4), pt(L * 0.3, 2 * w - 4)],
       notches: [{ edge: 'inner', at: first }, { edge: 'outer', at: L - first }, ...(extend ? [{ edge: 'inner', at: bandHalf }] : [])],
       marks: [{ kind: 'line', from: pt(0, w), to: pt(L - nip, w), label: 'foldLine' }],
-      labelAt: pt(L * 0.62, w),
+      labelAt: pt(L * 0.62, w * 1.5),
     }
     pieces.push(neckband)
     opening = 2 * bandHalf * (1 + bandStretch / 100)
@@ -286,8 +287,8 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
     pieces.push({
       id: 'placket', no: 5,
       edges: [
-        line('top', pt(0, 0), pt(2 * pw, 0), sa), line('right', pt(2 * pw, 0), pt(2 * pw, L), inSa),
-        line('bottom', pt(2 * pw, L), pt(0, L), 15), line('left', pt(0, L), pt(0, 0), inSa),
+        line('top', pt(0, 0), pt(2 * pw, 0), inSa), line('right', pt(2 * pw, 0), pt(2 * pw, L), inSa),
+        line('bottom', pt(2 * pw, L), pt(0, L), inSa), line('left', pt(0, L), pt(0, 0), inSa),
       ],
       cut: [{ cloth: 'main', count: 2 }, { cloth: 'interfacing', count: 2 }],
       grain: [pt(pw * 1.5, L * 0.55), pt(pw * 1.5, L - 8)], notches: [], marks, labelAt: pt(pw * 1.5, L * 0.3),
@@ -306,8 +307,8 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
     const collar: Piece = {
       id: 'collar', no: 6, fold: 'fold',
       edges: [
-        { name: 'outer', pts: bezier(pt(0, 0), pt(tip.x * 0.4, 0), lerp(tip, pt(0, 0), 0.25), tip, 32), sa: Math.min(sa, 7) },
-        line('point', tip, end, Math.min(sa, 7)),
+        { name: 'outer', pts: bezier(pt(0, 0), pt(tip.x * 0.4, 0), lerp(tip, pt(0, 0), 0.25), tip, 32), sa },
+        line('point', tip, end, sa),
         { name: 'neck', pts: [...neckEdge(x)].reverse(), sa },
         line('fold', pt(0, H), pt(0, 0), 0),
       ],

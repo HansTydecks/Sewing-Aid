@@ -70,17 +70,21 @@ export function trunkLoop(pos: Float32Array, tris: Uint16Array, y: number): [num
 }
 export const trunk = (pos: Float32Array, tris: Uint16Array, y: number) => perimeter(trunkLoop(pos, tris, y))
 
-/** Tape round a limb at point c, square to the direction d. */
-export function limb(pos: Float32Array, tris: Uint16Array, c: Vec, d: Vec, near: number): number {
+/** Tape round a limb at point c, square to the direction d, as points in space. */
+export function limbLoop(pos: Float32Array, tris: Uint16Array, c: Vec, d: Vec, near: number): Vec[] {
   const l = Math.hypot(...d), n = d.map((x) => x / l) as Vec
   const a: Vec = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]
   const u = norm(crossv(a, n)), v = crossv(n, u)
-  let best = 0, score = Infinity
+  let best: [number, number][] = [], score = Infinity
   for (const g of slice(pos, tris, c, u, v, near)) {
     const h = hull(g), m = Math.hypot(h.reduce((s, q) => s + q[0], 0) / h.length, h.reduce((s, q) => s + q[1], 0) / h.length)
-    if (m < score) { score = m; best = perimeter(h) }
+    if (m < score) { score = m; best = h }
   }
-  return best
+  return best.map(([x, y]) => [0, 1, 2].map((k) => c[k] + u[k] * x + v[k] * y) as Vec)
+}
+export const limb = (pos: Float32Array, tris: Uint16Array, c: Vec, d: Vec, near: number) => {
+  const p = limbLoop(pos, tris, c, d, near)
+  return p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) }, 0)
 }
 const crossv = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const norm = (a: Vec): Vec => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l] }

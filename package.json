@@ -12,6 +12,8 @@
     "assets": "node tools/build-body-assets.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^6.0.3",
+    "@fontsource-variable/figtree": "^6.0.1",
     "jspdf": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

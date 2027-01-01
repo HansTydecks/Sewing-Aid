@@ -1,0 +1,111 @@
+import { loadBody, type BodyData } from '../body/mesh'
+import type { Measurements } from '../body/measurements'
+import type { Body } from '../body/solve'
+import type { DrapeInput, Draped } from '../drape/drape'
+import type { TshirtDraft } from '../garments/tshirt'
+import { drapeInput } from '../garments/tshirt/drapeInput'
+import { runJob, type Answer, type Job } from './job'
+
+export interface FittingState {
+  data: BodyData | null
+  body: { body: Body; layer: Float32Array; m: Measurements } | null
+  /** The last shirt that was draped, with the draft it came from. */
+  shirt: { draped: Draped; draft: TshirtDraft; key: string } | null
+  busy: false | 'body' | 'shirt'
+  failed: 'load' | 'fit' | null
+}
+
+const shapeKey = (i: DrapeInput) => JSON.stringify(i, (k, v) => (k === 'sa' ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+
+/** Keeps the 3D fitting up to date. New requests replace running ones; the last result stays on show meanwhile. */
+export class Fitting {
+  state: FittingState = { data: null, body: null, shirt: null, busy: 'body', failed: null }
+  private worker: Worker | null = null
+  private working = false
+  private inline = false
+  private id = 0
+  private timer = 0
+  private wanted: { m: Measurements; draft: TshirtDraft } | null = null
+  private running = ''
+  private bodies = new Map<string, NonNullable<FittingState['body']>>()
+  private listeners = new Set<() => void>()
+
+  constructor(base: string) {
+    loadBody(base).then((data) => { this.set({ data }); this.start() }).catch(() => this.set({ failed: 'load', busy: false }))
+  }
+
+  subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f) } }
+  snapshot = () => this.state
+  private set(s: Partial<FittingState>) { this.state = { ...this.state, ...s }; this.listeners.forEach((f) => f()) }
+
+  want(m: Measurements, draft: TshirtDraft) {
+    this.wanted = { m, draft }
+    clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => this.start(), this.state.body ? 300 : 0)
+  }
+
+  private start() {
+    const { data } = this.state, w = this.wanted
+    if (!data || !w) return
+    const mk = JSON.stringify(w.m), input = drapeInput(w.draft), key = mk + shapeKey(input)
+    if (this.running === key) return
+    const known = this.bodies.get(mk)
+    if (known && this.state.body !== known) this.set({ body: known })
+    if (this.state.shirt?.key === key) {
+      // Only colours, buttons or allowances changed: the drape is still right.
+      this.stop()
+      this.running = ''
+      return this.set({ shirt: { ...this.state.shirt, draft: w.draft }, busy: false })
+    }
+    this.stop()
+    const id = ++this.id
+    this.running = key
+    this.set({ busy: known ? 'shirt' : 'body', failed: null })
+    const job: Job = { id, m: w.m, body: known?.body ?? null, input }
+    const answer = (a: Answer) => {
+      if (a.id !== this.id) return
+      if (a.kind === 'body') {
+        const body = { body: a.body, layer: a.layer, m: w.m }
+        this.bodies.set(mk, body)
+        if (this.bodies.size > 12) this.bodies.delete(this.bodies.keys().next().value!)
+        // A shirt draped on another body would not match the new one.
+        this.set({ body, shirt: null, busy: 'shirt' })
+      } else if (a.kind === 'drape') {
+        // The first rough shape is only worth showing when there is nothing better on screen.
+        if (a.final || !this.state.shirt) this.set({ shirt: { draped: a.draped, draft: w.draft, key: a.final ? key : '' } })
+        if (a.final) { this.working = false; this.running = ''; this.set({ busy: false }) }
+      } else { this.working = false; this.running = ''; this.set({ busy: false, failed: 'fit' }) }
+    }
+    this.send(data, job, answer)
+  }
+
+  private stop() {
+    if (!this.working) return
+    this.worker?.terminate()
+    this.worker = null
+    this.working = false
+    this.id++
+  }
+
+  private send(data: BodyData, job: Job, answer: (a: Answer) => void) {
+    this.working = true
+    if (!this.inline && !this.worker) {
+      try {
+        this.worker = new Worker(new URL('./fit.worker.ts', import.meta.url), { type: 'module' })
+        this.worker.postMessage({ data })
+      } catch { this.inline = true }
+    }
+    if (this.inline || !this.worker) {
+      // No workers here: the page freezes briefly, but the fitting still works.
+      setTimeout(() => { if (job.id === this.id) try { runJob(data, job, answer) } catch (x) { answer({ id: job.id, kind: 'error', message: String(x) }) } }, 30)
+      return
+    }
+    this.worker.onmessage = (e: MessageEvent<Answer>) => answer(e.data)
+    this.worker.onerror = (e) => {
+      e.preventDefault()
+      this.worker?.terminate(); this.worker = null; this.inline = true
+      if (job.id === this.id) this.send(data, job, answer)
+    }
+    this.worker.postMessage({ job })
+  }
+}

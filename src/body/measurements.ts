@@ -14,6 +14,8 @@ export interface Person {
   required: Record<Required_, number>
   /** Only what was really measured; the rest is estimated. */
   measured: Partial<Record<Optional_, number>>
+  /** Index of the mannequin's skin tone. */
+  tone?: number
 }
 
 /** Limits for input: wide enough for most adults, narrow enough to catch a slipped digit or inches typed as cm. */

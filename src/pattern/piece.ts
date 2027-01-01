@@ -78,7 +78,13 @@ export function cutLine(p: Piece): Pt[] {
       else out.push(la, lb)
     }
   }
-  return dropLoops(dedupe(out))
+  return dropLoops(dedupe(p.fold ? out.filter((q) => beyond(p, q, sign) < 1e-6) : out))
+}
+
+/** How far a point lies outside the fold. Nothing can be cut there, whatever the allowance says. */
+function beyond(p: Piece, q: Pt, sign: number): number {
+  const f = edge(p, p.fold!).pts, t = unit(sub(f[f.length - 1], f[0])), d = sub(q, f[0])
+  return (d.x * t.y - d.y * t.x) * sign
 }
 
 /** Side allowance continued past the hem line as its mirror image, so the folded hem matches the garment above it. */

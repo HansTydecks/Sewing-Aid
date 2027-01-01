@@ -1,6 +1,6 @@
 import type { Figure, MeasureKey, Measurements } from './measurements'
 import { landmark, shape, type BodyData } from './mesh'
-import { limb, trunk, trunkLoop, type Vec } from './tape'
+import { limb, limbLoop, trunk, trunkLoop, type Vec } from './tape'
 
 type Levels = Record<'chest' | 'underbust' | 'waist' | 'hip' | 'shoulderL' | 'shoulderR' | 'nape', number>
 /** The body measured the way a person would measure it. underbust only steers the bust shape. */
@@ -82,6 +82,41 @@ export function measure(d: BodyData, figure: Figure, p: Float32Array): Taped {
     armLength: dist(at(L.shoulderL), E) + dist(E, W) + h * 0.012,
     upperArm: limb(p, T, mid(S, E, 0.42), away(S, E), h * 0.11),
     wrist: limb(p, T, mid(E, W, 0.94), away(E, W), h * 0.05),
+  }
+}
+
+/** Where the tape runs on this body for one measurement: a line in space (mm). */
+export function tapeLine(d: BodyData, figure: Figure, b: Body, key: MeasureKey): { points: Vec[]; closed: boolean } {
+  const p = b.positions, T = d.triangles, L = levelsOf(d, figure), h = extent(d, p).hi
+  const at = (i: number): Vec => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]
+  const ring = (y: number) => ({ points: trunkLoop(p, T, y).map(([x, z]) => [x, y, z] as Vec), closed: true })
+  const S = landmark(d, p, 'l-shoulder'), E = landmark(d, p, 'l-elbow'), W = landmark(d, p, 'l-hand'), neck = landmark(d, p, 'neck')
+  const away = (a: Vec, c: Vec): Vec => [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+  const mid = (a: Vec, c: Vec, t: number): Vec => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t]
+  /** Follows the back surface between two heights, or between two points across it. */
+  const back = (x: number, y: number): Vec => {
+    const l = trunkLoop(p, T, y)
+    let z = 0
+    l.forEach((q, i) => { const r = l[(i + 1) % l.length]; if ((q[0] - x) * (r[0] - x) <= 0 && q[0] !== r[0]) z = Math.min(z, q[1] + ((x - q[0]) / (r[0] - q[0])) * (r[1] - q[1])) })
+    return [x, y, z]
+  }
+  switch (key) {
+    case 'height': return { points: [[h * 0.24, 0, 0], [h * 0.24, h, 0]], closed: false }
+    case 'chest': case 'waist': case 'hip': return ring(b.levels[key])
+    case 'highBust': return ring(b.levels.chest + (S[1] - b.levels.chest) * 0.5)
+    case 'neck': return ring(neck[1] + h * 0.011)
+    case 'head': return ring(h - h * 0.062)
+    case 'shoulder': {
+      const a = at(L.shoulderR), c = at(L.shoulderL), n = at(L.nape)
+      return { points: Array.from({ length: 25 }, (_, i) => { const t = i / 24, q = mid(a, c, t), k = Math.sin(Math.PI * t); return [q[0], q[1] + (n[1] - q[1]) * k * 0.55, q[2] + (n[2] - q[2] - 4) * k ** 0.5] as Vec }), closed: false }
+    }
+    case 'backLength': return { points: Array.from({ length: 25 }, (_, i) => back(0, b.levels.nape + ((b.levels.waist - b.levels.nape) * i) / 24)), closed: false }
+    case 'armLength': {
+      const out = (q: Vec, r: number): Vec => [q[0] + r, q[1] + r * 0.9, q[2]]
+      return { points: [at(L.shoulderL), out(mid(S, E, 0.5), 42), out(E, 38), out(mid(E, W, 0.5), 32), out(W, 24)], closed: false }
+    }
+    case 'upperArm': return { points: limbLoop(p, T, mid(S, E, 0.42), away(S, E), h * 0.11), closed: true }
+    case 'wrist': return { points: limbLoop(p, T, mid(E, W, 0.94), away(E, W), h * 0.05), closed: true }
   }
 }
 
