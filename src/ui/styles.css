@@ -136,7 +136,7 @@ main { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr)
 .stage { position: absolute; inset: 0; }
 .over { position: absolute; left: 16px; right: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
 .over > * { pointer-events: auto; }
-.top { top: 14px; }
+.top { top: 14px; z-index: 1; }
 .bottom { bottom: 14px; }
 .room .choice { flex-wrap: nowrap; background: var(--mat-deep); }
 .room .choice span { color: #c8ddd5; padding-inline: 14px; }
@@ -253,3 +253,8 @@ dialog::backdrop { background: rgb(5 25 21 / .6); }
   .room .turns .choice span { font-size: 13px; padding-inline: 6px; }
   .room .pose { max-width: 7em; }
 }
+.laceGrid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.laceGrid button { display: grid; align-content: start; gap: 5px; padding: 4px 3px 6px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; overflow-wrap: anywhere; }
+.laceGrid button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--pick); background: var(--well); }
+.laceGrid canvas, .laceGrid i { display: block; width: 100%; border-radius: 5px; }
+.laceGrid i { height: 24px; }

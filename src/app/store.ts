@@ -1,3 +1,4 @@
+import {readLace,type Lace} from '../garments/lingerie/lace'
 import { readAdjustments } from '../garments/lingerie/draft'
 import { create } from 'zustand'
 import { hairstyles, LIMITS, OPTIONAL, REQUIRED, type Figure, type Person } from '../body/measurements'
@@ -9,7 +10,7 @@ export type Step = (typeof STEPS)[number]
 export type Lang = 'en' | 'de'
 export type Machine = 'sewing' | 'overlocker'
 export type Paper = 'a4' | 'letter'
-export interface Look { fabric: string; trim: string; button: string }
+export interface Look { lace?: Lace; fabric: string; trim: string; button: string }
 
 export interface Saved {
   people: Person[]
@@ -98,7 +99,7 @@ function load(): { saved: Saved; works: boolean } {
     saved: {
       people, lang, current: people.some((p) => p.id === raw.current) ? raw.current! : people[0].id,
       base: pick<Base>(raw.base, ['tshirt', 'skirt', 'kit'], 'tshirt'), shirt: readOptions('tshirt', raw.shirt), skirt: readOptions('skirt', raw.skirt), kit: readOptions('kit', raw.kit),
-      look: { fabric: colour(raw.look?.fabric, '#e9544a'), trim: colour(raw.look?.trim, '#e9544a'), button: colour(raw.look?.button, '#f4efe3') },
+      look: { lace: readLace(raw.look?.lace), fabric: colour(raw.look?.fabric, '#e9544a'), trim: colour(raw.look?.trim, '#e9544a'), button: colour(raw.look?.button, '#f4efe3') },
       machine: pick<Machine>(raw.machine, ['sewing', 'overlocker'], 'sewing'),
       paper: pick<Paper>(raw.paper, ['a4', 'letter'], 'a4'),
       fabricWidth: Number.isFinite(raw.fabricWidth) ? Math.min(220, Math.max(90, raw.fabricWidth!)) : 150,

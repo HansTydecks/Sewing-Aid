@@ -1,3 +1,4 @@
+import {draftLingerie} from '../garments/lingerie/draft'
 import { Model } from './Lingerie'
 import { useEffect, useRef, useState } from 'react'
 import { Box3 } from 'three'
@@ -45,7 +46,7 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
   const low = draft.base === 'skirt', kit = draft.base === 'kit' ? draft : null, draped = !kit || kit.scene.drapes.length > 0
   // Underwear, swimwear and children's clothes are shown on their own, never on a figure.
   const shown = fit.garment?.draft.base === 'kit' ? fit.garment.draft : null, alone = step !== 'person' && !!shown && (!!shown.scene.alone || shown.scene.focus === 'object')
-  useEffect(() => { if (stage.current) stage.current.low = low; stage.current?.setFigure(m.height, lower); stage.current?.look(view, true, !whole || alone) }, [view, whole, low, alone, lower, m.height, step])
+  useEffect(() => { if (stage.current) stage.current.low = low; stage.current?.setFigure(m.height, lower, !!lingerie && !!look.lace?.pair); stage.current?.look(view, true, !whole || alone) }, [view, whole, low, alone, lower, m.height, step, look.lace?.pair, lingerie?.cups])
 
   useEffect(() => {
     const a=stage.current?.appearance
@@ -58,8 +59,11 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
   useEffect(() => { stage.current?.appearance.cover(hidden) }, [hidden])
   useEffect(() => { stage.current?.appearance.tone(person.tone) },[person.tone])
   useEffect(() => {
-    stage.current?.appearance.dress(step==='design'?lingerie:undefined, look, fit.body?.m.figure ?? person.figure)
-  },[step,lingerie,look,fit.body,person.figure])
+    const style=lingerie?.cups?(lingerie.options.garment==='Bra'?'Briefs':'Panties'):(lingerie?.options.garment==='Briefs'?'Bra':'Bralette')
+    const visible=step==='design'?lingerie:undefined
+    const partner=visible&&look.lace?.pair?draftLingerie(m,style,person.lingerie?.[style]):undefined
+    stage.current?.appearance.dress(visible, look, fit.body?.m.figure ?? person.figure,partner)
+  },[step,lingerie,look,fit.body,person.figure,m,person.lingerie])
 
   useEffect(() => {
     const s = stage.current, g = garment.current

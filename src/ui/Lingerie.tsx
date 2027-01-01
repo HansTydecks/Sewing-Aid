@@ -1,3 +1,4 @@
+import {LacePanel} from './LacePanel'
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -72,6 +73,9 @@ export function LingeriePanel({ d }: { d: LingerieDraft }) {
           </button>
         ))}
       </div>
+      <LacePanel draft={d}/>
+        <Colour label={i ? 'Stoff' : 'Fabric'} value={look.fabric} onChange={(fabric) => set({ look: { ...look, fabric } })} />
+        <Colour label={i ? 'Gummi' : 'Elastic'} value={look.trim} onChange={(trim) => set({ look: { ...look, trim } })} />
       <p className="lead">
         {d.cups
           ? i
@@ -98,8 +102,6 @@ export function LingeriePanel({ d }: { d: LingerieDraft }) {
             : 'Use fabric that springs back. Test the elastic separately.'}
         </p>
         {fabric.map(field)}
-        <Colour label={i ? 'Stoff' : 'Fabric'} value={look.fabric} onChange={(fabric) => set({ look: { ...look, fabric } })} />
-        <Colour label={i ? 'Gummi' : 'Elastic'} value={look.trim} onChange={(trim) => set({ look: { ...look, trim } })} />
       </Group>
     </>
   )
@@ -110,6 +112,7 @@ export function Model({ d }: { d: LingerieDraft }) {
     look = useApp((s) => s.look),
     { lang, t } = useText()
   const [fallback, setFallback] = useState(false)
+  const save = useRef(()=>{})
   const turn = useRef<(angle: number) => void>(() => {})
   const show = useRef<(model: T.Group) => void>(() => {})
   useEffect(() => {
@@ -132,10 +135,23 @@ export function Model({ d }: { d: LingerieDraft }) {
     camera.position.set(0, 180, 1600)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
-    controls.enableZoom = false
+    controls.enableZoom = true
+    controls.enablePan = true
+    controls.minZoom=.65
+    controls.maxZoom=5
     const draw = () => renderer.render(scene, camera)
+    save.current=()=>{
+      draw()
+      const a=document.createElement('a')
+      a.href=renderer.domElement.toDataURL('image/png')
+      a.download='Sewing-Aid.png'
+      a.click()
+    }
     controls.addEventListener('change', draw)
     turn.current = (angle) => {
+      controls.target.set(0,0,0)
+      camera.zoom=1
+      camera.updateProjectionMatrix()
       camera.position.set(1600 * Math.sin(angle), 180, 1600 * Math.cos(angle))
       controls.update()
     }
@@ -203,6 +219,7 @@ export function Model({ d }: { d: LingerieDraft }) {
       {!fallback && (
         <div className="over bottom">
           <div className="turns">
+            <button type="button" className="chip" onClick={()=>save.current()}>PNG</button>
             {[t.view.front, t.view.side, t.view.back].map((s, i) => (
               <button type="button" className="chip" key={s} onClick={() => turn.current((i * Math.PI) / 2)}>
                 {s}

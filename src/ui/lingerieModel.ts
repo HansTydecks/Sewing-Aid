@@ -1,3 +1,5 @@
+import { laceShader, laceUniforms, setLace } from './lace'
+import { initialLace } from '../garments/lingerie/lace'
 import * as T from 'three'
 import { ParametricGeometry } from 'three/examples/jsm/geometries/ParametricGeometry.js'
 import type { Look } from '../app/store'
@@ -19,8 +21,50 @@ export function lingerieModel(d: LingerieDraft, look: Look) {
   const trim = new T.MeshStandardMaterial({ color: look.trim, side: T.DoubleSide, roughness: 0.62 })
   const thread = trim.clone()
   thread.color.multiplyScalar(0.45)
-  function panel(surface: Surface, material = cloth) {
-    group.add(new T.Mesh(new ParametricGeometry((u, v, p) => p.copy(surface(u, v)), 64, 32), material))
+  const lace = look.lace ?? initialLace
+  const decorated = cloth.clone()
+  const uLace = laceUniforms()
+  setLace(uLace, lace)
+  decorated.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uLace)
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 stitchMM; varying vec4 vStitch;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvStitch=stitchMM;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vStitch;\n' + laceShader)
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb=lacePanel(diffuseColor.rgb,vStitch.xy,vStitch.z,vStitch.w);',
+      )
+  }
+  function panel(surface: Surface, material = cloth, side = 1) {
+    const geometry = new ParametricGeometry((u, v, p) => p.copy(surface(u, v)), 64, 32)
+    if (material === decorated) {
+      const attrs: number[] = []
+      const uv = geometry.attributes.uv
+      let across = 0,
+        up = 0
+      // Walk the actual cup arcs instead of projecting a flat image onto
+      // the curved panels. Anchor the repeat at the common princess seam.
+      const cols = geometry.parameters.slices + 1
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i),
+          v = uv.getY(i),
+          p = surface(u, v)
+        const x = Math.abs(p.x)
+        const edgeMM = d.cups ? p.distanceTo(surface(1, v)) : Math.min(-p.y, p.distanceTo(surface(u, 1)))
+        const radius = d.cups ? d.finished.band / (2 * pi) : d.finished.topEdge / (2 * pi)
+        if (d.cups) {
+          if (i % cols === 0) {
+            across = 0
+            if (i > 0) up += p.distanceTo(surface(0, uv.getY(i - cols)))
+          } else across += p.distanceTo(surface(uv.getX(i - 1), v))
+          attrs.push(side * across, up, edgeMM, side * across)
+        } else attrs.push(Math.atan2(x, side * p.z) * radius, p.y, edgeMM, x - 0.57 * radius)
+      }
+      geometry.setAttribute('stitchMM', new T.Float32BufferAttribute(attrs, 4))
+    }
+    group.add(new T.Mesh(geometry, material))
   }
   function piping(path: (u: number) => T.Vector3, r = 1.6, material = trim) {
     const curve = new T.CatmullRomCurve3(Array.from({ length: 65 }, (_, i) => path(i / 64)))
@@ -51,7 +95,7 @@ export function lingerieModel(d: LingerieDraft, look: Look) {
           q.z += o.shaping * 2.7 * sin(pi * v) * (1 - u * u)
           return q
         }
-        panel(surface)
+        panel(surface, decorated, k)
         piping((v) => surface(1, v), 2.6)
         if (k === 1) piping((v) => surface(0, v), 1, thread)
       }
@@ -86,7 +130,7 @@ export function lingerieModel(d: LingerieDraft, look: Look) {
           2 * v - 1,
         )
       }
-      panel(surface)
+      panel(surface, decorated, s)
       piping((u) => surface(u, 0), 3)
       for (const k of [-1, 1]) piping((u) => surface(0.5 + k * 0.5 * (cutout + u * (1 - cutout)), 1), 2)
       piping((u) => surface(0.5 + (u - 0.5) * cutout, 1), 1, thread)
@@ -98,6 +142,31 @@ export function lingerieModel(d: LingerieDraft, look: Look) {
     }
     panel(gusset)
     for (const u of [0, 1]) piping((v) => gusset(u, v), 2)
+  }
+  if (lace.accent !== 'none') {
+    const z = (d.cups ? 0.88 * d.finished.band : 0.81 * d.finished.topEdge) / (2 * pi) + 4
+    const satin = new T.MeshStandardMaterial({ color: look.trim, side: T.DoubleSide, roughness: 0.31 })
+    for (const sign of [-1, 1]) {
+      panel(
+        (u, v) =>
+          point(
+            sign * (1 + 21 * sin(u * pi)),
+            -7 + (v - 0.5) * (6 + 10 * sin(u * pi)) + 3 * sin(u * pi),
+            z + 4 * sin(2 * pi * u) + 2 * cos(2 * pi * v),
+          ),
+        satin,
+      )
+      panel(
+        (u, v) => point(sign * (2 + v * 12 + 7 * (u - 0.5)), -7 - 20 * v + 4 * Math.abs(u - 0.5) * v, z + 2 * sin(4 * v + u)),
+        satin,
+      )
+    }
+    const bead = new T.Mesh(
+      new T.SphereGeometry(4.5, 24, 16),
+      lace.accent === 'pearl' ? new T.MeshStandardMaterial({ color: 0xffe6c6, roughness: 0.19 }) : satin,
+    )
+    bead.position.set(0, -7, z + 3)
+    group.add(bead)
   }
   return group
 }

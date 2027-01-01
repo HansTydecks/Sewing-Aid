@@ -15,6 +15,7 @@ export class Stage {
   readonly appearance = new Appearance(()=>this.draw())
   private figure = new THREE.Group()
   private lower = false
+  private pair = false
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>
   readonly motion=new Motion()
   private queued = false
@@ -67,7 +68,8 @@ export class Stage {
     this.resize()
   }
 
-  setFigure(height:number, lower:boolean) {
+  setFigure(height:number, lower:boolean, pair=false) {
+    this.pair=pair
     this.floor.material.color.set('#1d7161')
     this.height=height/1000
     this.lower=lower
@@ -84,7 +86,7 @@ export class Stage {
     this.box = box
     return true
   }
-  private targetY() { return this.height * (this.zoomed ? (this.low ? 0.36 : this.lower ? .51 : .73) : 0.5) }
+  private targetY() { return this.height * (this.zoomed ? (this.low ? 0.36 : this.pair ? .62 : this.lower ? .51 : .73) : 0.5) }
 
   /** Turns the camera to a named view; zoomed frames the half of the body that the garment covers. */
   look(view: 'front' | 'side' | 'back', animate = true, zoomed = this.zoomed) {
