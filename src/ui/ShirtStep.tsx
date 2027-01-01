@@ -1,21 +1,27 @@
 import type { Measurements } from '../body/measurements'
 import { useApp } from '../app/store'
+import type { LingerieDraft } from '../garments/lingerie/draft'
 import type { TshirtDraft } from '../garments/tshirt'
 import { Choice, Group, Length, useText } from './controls'
-import { ButtonSettings, Colours, Frame } from './design'
+import { ButtonSettings, Checks, Colours, Frame, Picker } from './design'
+import { LingeriePanel } from './Lingerie'
 
 const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-export function ShirtStep({ draft, m }: { draft: TshirtDraft; m: Measurements }) {
-  const { t } = useText(), S = t.shirt, { setShirt } = useApp.getState(), o = draft.options, f = draft.finished
-  // Lengths are shown as they end up on the worn; the option behind them is the change from the standard.
+export function ShirtStep({ draft, m }: { draft: TshirtDraft | LingerieDraft; m: Measurements }) {
+  return 'cups' in draft ? <><Picker draft={draft} /><LingeriePanel d={draft} /><Checks draft={draft} /></> : <Shirt draft={draft} m={m} />
+}
+
+function Shirt({ draft, m }: { draft: TshirtDraft; m: Measurements }) {
+  const { t, lang } = useText(), S = t.shirt, { setShirt } = useApp.getState(), o = draft.options, f = draft.finished
+  // Lengths are shown as they end up on the shirt; the option behind them is the change from the standard.
   const shift = (key: 'lengthAdj' | 'sleeveAdj' | 'flare' | 'neckDepthAdj' | 'neckWidthAdj', now: number, lo: number, hi: number, k = 1) => ({
     value: now, min: now + (lo - o[key]) * k, max: now + (hi - o[key]) * k, onChange: (v: number) => setShirt({ [key]: clampTo(o[key] + (v - now) / k, lo, hi) }),
   })
   const bare = o.sleeve === 'none', standing = o.neckline === 'high' || o.neckline === 'roll'
   const edges = [{ id: 'hem', name: S.turned }, { id: 'rib', name: S.ribbed }] as const
   return (
-    <Frame draft={draft}>
+    <Frame draft={draft} more={<button type="button" className="link" onClick={() => setShirt({ garment: 'Bra' })}>{lang === 'de' ? 'Unterwäsche und Dessous' : 'Underwear and lingerie'}</button>}>
       <Group title={S.fitGroup} open>
         <Choice label={S.fit} value={o.fit} onChange={(fit) => setShirt({ fit, chestEase: null })} options={[{ id: 'close', name: S.close }, { id: 'regular', name: S.regular }, { id: 'loose', name: S.loose }]} />
         <Length label={S.ease} hint={S.easeHint} plus value={f.chest - m.chest} min={-60} max={400} step={10} onChange={(chestEase) => setShirt({ chestEase })} />

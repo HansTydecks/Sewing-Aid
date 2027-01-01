@@ -110,7 +110,7 @@ export interface Lay { id: string; no: number; poly: Pt[]; grain: [Pt, Pt]; labe
 /** Cutting plan on fabric folded from both sides to the middle, or folded once when the halves are too wide for that. */
 export function cutting(lays: Lay[], width: number): Cutting {
   const W = width / 2, box = (l: Lay) => bounds(l.poly), front = lays.find((l) => l.id === 'front')!, back = lays.find((l) => l.id === 'back')!
-  const fw = box(front).x1, bw = box(back).x1, single = fw + bw + 10 > W
+  const single = !front || !back || box(front).x1 + box(back).x1 + 10 > W
   const done: { x0: number; y0: number; x1: number; y1: number }[] = [], placed: Cutting['placed'] = []
   const put = (l: Lay, x: number, y: number, flip: boolean) => {
     const b = box(l), m = (p: Pt) => pt(flip ? x - p.x : x + p.x, y + p.y - b.y0)
@@ -118,9 +118,9 @@ export function cutting(lays: Lay[], width: number): Cutting {
     done.push(q)
     placed.push({ id: l.id, no: l.no, poly, grain: [m(l.grain[0]), m(l.grain[1])], at: m(l.label), flip })
   }
-  put(front, 0, 0, false)
-  if (single) put(back, 0, box(front).y1 - box(front).y0 + 10, false)
-  else put(back, W, 0, true)
+  if (front) put(front, 0, 0, false)
+  if (single && front && back) put(back, 0, box(front).y1 - box(front).y0 + 10, false)
+  else if (!single) put(back, W, 0, true)
   const rest = lays.filter((l) => l !== front && l !== back).sort((a, b) => { const A = box(a), B = box(b); return (B.y1 - B.y0) * (B.x1 - B.x0) - (A.y1 - A.y0) * (A.x1 - A.x0) })
   for (const l of rest) {
     const b = box(l), w = b.x1 - b.x0, h = b.y1 - b.y0

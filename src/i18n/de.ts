@@ -94,6 +94,10 @@ export const de: Dict = {
   },
 
   checks: {
+    cupSpace: () => 'Unterbrustmaß, Körbchenbreite und Abstand prüfen. Die Körbchen müssen vorn auf das Band passen.',
+    cupStretch: () => 'Für diese Körbchen mindestens 25 % Querdehnung wählen.',
+    riseShape: () => 'Bundumfang, Zwickelbreite und Schrittlänge passen nicht zur Hüfte. Maße prüfen.',
+    hipStretch: () => 'Der Bund muss über die Hüfte passen. Mehr Dehnung oder weniger Abzug wählen.',
     title: 'Gut zu wissen', ok: 'Alles passt zusammen.',
     armholeLowered: (v) => `Das Armloch sitzt ${v.by} cm tiefer als üblich, damit der Ärmel um den Arm passt.`,
     sleeveMin: (v) => `Mit diesem Armloch kann der Ärmel nicht kürzer als ${v.length} cm sein.`,
@@ -119,14 +123,14 @@ export const de: Dict = {
   pattern: {
     title: 'Dein Schnitt', hint: 'Maßstäblich gezeichnet. Ein Kästchen ist 5 cm. Tippe auf ein Teil, um es größer zu sehen.',
     allowance: 'Nahtzugabe zeigen', all: 'Alle Teile', sizes: 'Fertiges Kleidungsstück',
-    size: { chest: 'Brust', waist: 'Taille', hip: 'Hüfte', length: 'Länge', sleeve: 'Ärmel', upperArm: 'Ärmelweite', cuff: 'Ärmelende', shoulder: 'Schulternaht', hemWidth: 'Saum, rundherum' },
+    size: { band: 'Unterbrustband', cupBase: 'Körbchenbasis', cupSeam: 'Körbchennaht', topEdge: 'Bundkante', rise: 'Schrittlänge', legOpening: 'Beinausschnitt', chest: 'Brust', waist: 'Taille', hip: 'Hüfte', length: 'Länge', sleeve: 'Ärmel', upperArm: 'Ärmelweite', cuff: 'Ärmelende', shoulder: 'Schulternaht', hemWidth: 'Saum, rundherum' },
     bodyCol: 'Körper', shirtCol: 'Fertig', allowanceOnly: 'Durchgezogene Linie: hier schneiden. Gestrichelte Linie: hier nähen.', sewOnly: 'Die Linien sind Nahtlinien. Gib beim Zuschneiden die Nahtzugabe dazu.',
   },
-  piece: { front: 'Vorderteil', back: 'Rückenteil', sleeve: 'Ärmel', neckband: 'Halsbündchen', collar: 'Kragen', placket: 'Blende der Knopfleiste', waistband: 'Saumbündchen', cuff: 'Ärmelbündchen', armband: 'Armlochbündchen', band: 'Bund', ruffle: 'Volant', tier1: 'Stufe 1', tier2: 'Stufe 2', tier3: 'Stufe 3', tier4: 'Stufe 4' },
-  cloth: { main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline' },
+  piece: { innerCup: 'Innenkörbchen', outerCup: 'Außenkörbchen', gusset: 'Zwickel', front: 'Vorderteil', back: 'Rückenteil', sleeve: 'Ärmel', neckband: 'Halsbündchen', collar: 'Kragen', placket: 'Blende der Knopfleiste', waistband: 'Saumbündchen', cuff: 'Ärmelbündchen', armband: 'Armlochbündchen', band: 'Bund', ruffle: 'Volant', tier1: 'Stufe 1', tier2: 'Stufe 2', tier3: 'Stufe 3', tier4: 'Stufe 4' },
+  cloth: { lining: 'Baumwolljersey', main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline' },
   cut: (n, cloth, fold, pair) => `${n}× ${cloth}${fold ? ' im Stoffbruch' : ''}${pair ? ', gegengleich' : ''} zuschneiden`,
   sheet: {
-    fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', centreLine: 'Vordere Mitte', zipEnd: 'Ende Reißverschluss', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',
+    fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', centreLine: 'Vordere Mitte', zipEnd: 'Ende Reißverschluss', bound: '6 mm nur an Nähten', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',
     edges: { shoulder: 'Schulter', armhole: 'Armloch', side: 'Seite', neckline: 'Halsausschnitt', capFront: 'Armloch vorne', capBack: 'Armloch hinten', underFront: 'Ärmelnaht', underBack: 'Ärmelnaht', neck: 'Halsausschnitt', placketSide: 'Knopfleiste', rib: 'Bündchen', waist: 'Taille', centre: 'Mittelnaht', slit: 'Schlitz', low: 'Gekräuselter Streifen', top: 'Kräuseln' },
   },
 

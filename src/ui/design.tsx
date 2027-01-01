@@ -10,19 +10,30 @@ export function Checks({ draft }: { draft: AnyDraft }) {
   const { t, lang } = useText(), { checks } = draft
   return (
     <div className="checks" role="status">
-      {checks.length ? checks.map((c) => <p key={c.id} className={c.level}>{checkText(t, lang, c)}</p>) : <p className="ok">{t.checks.ok}</p>}
+      {checks.length ? checks.map((c) => <p key={c.id} className={c.level}>{checkText(t, lang, c)}</p>) : 'cups' in draft ? null : <p className="ok">{t.checks.ok}</p>}
     </div>
   )
 }
 
-/** What every design screen shares: the garment's name, the way to the catalogue, remarks and the reset. */
-export function Frame({ draft, children }: { draft: AnyDraft; children: ReactNode }) {
-  const { t, lang } = useText(), S = t.shirt, [list, setList] = useState(false), entry = entryOf(draft.options.garment), name = entry[lang]
+/** The garment's name and the way to the catalogue. */
+export function Picker({ draft }: { draft: AnyDraft }) {
+  const { t, lang } = useText(), S = t.shirt, [list, setList] = useState(false)
   return (
     <>
       <h1>{S.title}</h1>
-      <button type="button" className="garment" onClick={() => setList(true)}><span>{name}</span><em>{S.all}</em></button>
+      <button type="button" className="garment" onClick={() => setList(true)}><span>{entryOf(draft.options.garment)[lang]}</span><em>{S.all}</em></button>
       {list && <Catalogue onClose={() => setList(false)} />}
+    </>
+  )
+}
+
+/** What the design screens share: garment, remarks and the reset. */
+export function Frame({ draft, more, children }: { draft: AnyDraft; more?: ReactNode; children: ReactNode }) {
+  const { t, lang } = useText(), S = t.shirt, entry = entryOf(draft.options.garment), name = entry[lang]
+  return (
+    <>
+      <Picker draft={draft} />
+      {more}
       <Checks draft={draft} />
       {children}
       <button type="button" className="link" onClick={() => useApp.getState().choose(entry)}>{S.resetAll(name)}</button>

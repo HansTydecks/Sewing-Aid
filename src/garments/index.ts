@@ -2,6 +2,7 @@ import type { Lang, Machine } from '../app/store'
 import type { Measurements } from '../body/measurements'
 import type { DrapeInput } from '../drape/drape'
 import type { Dict } from '../i18n'
+import { draftLingerie, isStyle, type Adjustments, type LingerieDraft } from './lingerie/draft'
 import { draftSkirt, type SkirtDraft } from './skirt/draft'
 import { skirtInput } from './skirt/drapeInput'
 import { buildSkirtGuide } from './skirt/guide'
@@ -14,7 +15,9 @@ import type { Guide } from './types'
 /** Every garment is drafted from one of these base patterns. */
 export type Base = 'tshirt' | 'skirt'
 export interface Options { tshirt: TshirtOptions; skirt: SkirtOptions }
-export type AnyDraft = TshirtDraft | SkirtDraft
+/** What the cloth simulation can put on the figure. Lingerie has a preview of its own. */
+export type Drapable = TshirtDraft | SkirtDraft
+export type AnyDraft = Drapable | LingerieDraft
 
 /** What may be stored and loaded: standard values, allowed words, and settings that may be left to the app. */
 export const BASES: { [B in Base]: { defaults: Options[B]; choices: { [K in keyof Options[B]]?: readonly Options[B][K][] }; nullable: readonly (keyof Options[B])[] } } = {
@@ -34,9 +37,12 @@ export const BASES: { [B in Base]: { defaults: Options[B]; choices: { [K in keyo
   },
 }
 
-/** fabricWidth in cm: it decides where wide pieces need an extra seam. */
-export const draftOf = (base: Base, o: Options, m: Measurements, fabricWidth: number): AnyDraft =>
-  base === 'skirt' ? draftSkirt(m, o.skirt, fabricWidth * 10) : draftTshirt(m, o.tshirt)
-export const drapeOf = (d: AnyDraft): DrapeInput => (d.base === 'skirt' ? skirtInput(d) : drapeInput(d))
+/** fabricWidth in cm: it decides where wide pieces need an extra seam. Lingerie is drafted from adjustments kept with the person. */
+export function draftOf(base: Base, o: Options, m: Measurements, fabricWidth: number, lingerie?: Adjustments): AnyDraft {
+  if (base === 'skirt') return draftSkirt(m, o.skirt, fabricWidth * 10)
+  const name = o.tshirt.garment
+  return isStyle(name) ? draftLingerie(m, name, lingerie?.[name]) : draftTshirt(m, o.tshirt)
+}
+export const drapeOf = (d: Drapable): DrapeInput => (d.base === 'skirt' ? skirtInput(d) : drapeInput(d))
 export const guideOf = (d: AnyDraft, t: Dict, lang: Lang, machine: Machine, fabricWidth: number): Guide =>
   d.base === 'skirt' ? buildSkirtGuide(d, t, lang, machine, fabricWidth) : buildGuide(d, t, lang, machine, fabricWidth)

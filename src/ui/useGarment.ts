@@ -12,9 +12,9 @@ export function useGarment() {
   const shape = JSON.stringify([person.figure, person.required, person.measured])
   // Renaming someone must not draft or drape again.
   const m = useMemo(() => measurementsOf(person), [shape])
-  const draft = useMemo(() => draftOf(base, { tshirt, skirt }, m, width), [m, base, tshirt, skirt, width])
+  const draft = useMemo(() => draftOf(base, { tshirt, skirt }, m, width, person.lingerie), [m, base, tshirt, skirt, width, person.lingerie])
   const fit = useSyncExternalStore(fitting.subscribe, fitting.snapshot)
-  useEffect(() => fitting.want(m, draft), [m, draft])
+  useEffect(() => fitting.want(m, 'cups' in draft ? null : draft), [m, draft])
   return { person, m, draft, fit }
 }
 export type Worn = ReturnType<typeof useGarment>

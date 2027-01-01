@@ -16,6 +16,7 @@ export interface Person {
   measured: Partial<Record<Optional_, number>>
   /** Index of the mannequin's skin tone. */
   tone?: number
+  lingerie?: import('../garments/lingerie/draft').Adjustments
 }
 
 /** Limits for input: wide enough for most adults, narrow enough to catch a slipped digit or inches typed as cm. */

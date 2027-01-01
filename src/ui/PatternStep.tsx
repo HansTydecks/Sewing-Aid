@@ -14,6 +14,7 @@ export const today = (lang: string) => new Date().toLocaleDateString(lang === 'd
 export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }: { worn: Worn; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
   const { t, lang } = useText(), P = t.pattern, { draft, m } = worn, f = draft.finished
   const body: Record<string, number> = { chest: m.chest, waist: m.waist, hip: m.hip, upperArm: m.upperArm }
+  if ('cups' in draft) Object.assign(body, { band: draft.options.under, topEdge: draft.options.top })
   return (
     <>
       <h1>{P.title}</h1>
@@ -26,7 +27,8 @@ export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }:
       </div>
       <label className="check"><input type="checkbox" checked={allowance} onChange={(e) => setAllowance(e.target.checked)} /><span>{P.allowance}</span></label>
       <p className="hint">{allowance ? P.allowanceOnly : P.sewOnly}</p>
-      <Checks draft={worn.draft} />
+      {'cups' in draft && <p className="note">{lang === 'de' ? '6 mm nur an Nähten. Keine Zugabe an Einfassungen, Trägerspitzen und Stoffbruch.' : 'Use 6 mm at joins only. Leave bound edges, strap tips and folds without allowance.'}</p>}
+      <Checks draft={draft} />
       <table className="sizes">
         <caption>{P.sizes} ({t.cm})</caption>
         <thead><tr><td /><th scope="col">{P.bodyCol}</th><th scope="col">{P.shirtCol}</th></tr></thead>

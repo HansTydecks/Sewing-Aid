@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Draped } from '../drape/drape'
-import type { AnyDraft } from '../garments'
+import type { Drapable } from '../garments'
 import type { SkirtDraft } from '../garments/skirt/draft'
 import { isKnit } from '../garments/skirt/options'
 import type { TshirtDraft } from '../garments/tshirt/draft'
@@ -69,7 +69,7 @@ export class GarmentView {
 
   private drawn = new WeakMap<Draped, Float32Array>()
 
-  update(d: Draped, draft: AnyDraft, look: GarmentColors, mode: ViewMode) {
+  update(d: Draped, draft: Drapable, look: GarmentColors, mode: ViewMode) {
     // Collar and placket are built onto the shirt, so the map has nothing to say about them: plain grey.
     const colors = mode === 'fit' ? { ...look, trim: '#9aa5a0', button: '#dfe4e1', thread: '#4c5652' } : look
     this.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
@@ -112,7 +112,7 @@ export class GarmentView {
   }
 
   /** Distance of every vertex from the sewn edges, the hem and the neckline, for drawing seams and stitching. */
-  private lines(d: Draped, p: Draped['panels'][number], out: Float32Array, draft: AnyDraft) {
+  private lines(d: Draped, p: Draped['panels'][number], out: Float32Array, draft: Drapable) {
     const near = (ids: number[], i: number) => {
       let best = 99
       for (let k = 1; k < ids.length; k++) {

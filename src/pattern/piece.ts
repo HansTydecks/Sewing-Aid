@@ -18,8 +18,8 @@ export type Mark =
   | { kind: 'dart'; a: Pt; tip: Pt; b: Pt }
   | { kind: 'line'; from: Pt; to: Pt; label?: string }
 
-export type PieceId = 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband' | 'band' | 'ruffle' | 'tier1' | 'tier2' | 'tier3' | 'tier4'
-export type Cloth = 'main' | 'rib' | 'interfacing'
+export type PieceId = 'innerCup' | 'outerCup' | 'gusset' | 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband' | 'band' | 'ruffle' | 'tier1' | 'tier2' | 'tier3' | 'tier4'
+export type Cloth = 'lining' | 'main' | 'rib' | 'interfacing'
 
 export interface Piece {
   id: PieceId

@@ -1,3 +1,4 @@
+import { Model } from './Lingerie'
 import { useEffect, useRef, useState } from 'react'
 import type { MeasureKey } from '../body/measurements'
 import { STEPS, useApp, type Step } from '../app/store'
@@ -33,7 +34,7 @@ export function App() {
       {people && <People onClose={() => setPeople(false)} />}
       <main>
         <div className="view">
-          <div className="keep" hidden={!is3d}><FittingRoom worn={worn} tape={tape} /></div>
+          <div className="keep" hidden={!is3d}>{'cups' in worn.draft && step !== 'person' ? <Model d={worn.draft} /> : <FittingRoom worn={worn} tape={tape} />}</div>
           {step === 'pattern' && <PatternSheet worn={worn} focus={focus} setFocus={show} allowance={allowance} />}
           {step === 'sew' && <Guide worn={worn} />}
         </div>

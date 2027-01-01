@@ -1,3 +1,4 @@
+import { readAdjustments } from '../garments/lingerie/draft'
 import { create } from 'zustand'
 import { LIMITS, OPTIONAL, REQUIRED, type Figure, type Person } from '../body/measurements'
 import { BASES, type Base, type Options } from '../garments'
@@ -57,7 +58,7 @@ export function readPeople(x: unknown): Person[] {
     const measured = Object.fromEntries(OPTIONAL.map((k) => [k, num(q.measured?.[k], LIMITS[k])]).filter(([, v]) => v !== undefined))
     out.push({
       id: typeof q.id === 'string' && q.id ? q.id : newId(), name: String(q.name ?? '').slice(0, 60), figure: q.figure,
-      required: required as Person['required'], measured, tone: typeof q.tone === 'number' ? q.tone : undefined,
+      required: required as Person['required'], measured, lingerie: readAdjustments(q.lingerie), tone: typeof q.tone === 'number' ? q.tone : undefined,
     })
   }
   return out
