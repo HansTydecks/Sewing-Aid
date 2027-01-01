@@ -88,9 +88,9 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
   }
 
   if (c.brief) {
-    const s = `${p.no} ${t.piece[p.id]}`, upright = p.id === 'placket', across = upright ? box.y1 - box.y0 : box.x1 - box.x0
-    const size = Math.min(30, (across * 0.8) / textWidth(s, 1), freeHeight(sewn, p.labelAt, upright ? -90 : 0) * 0.5)
-    const at = upright ? pt(p.labelAt.x + size * 0.35, (box.y0 + box.y1) / 2) : pt(p.id === 'sleeve' ? p.labelAt.x : (box.x0 + box.x1) / 2, p.labelAt.y + size * 0.35)
+    const s = `${p.no} ${t.piece[p.id]}`, upright = p.id === 'placket', [l, r] = clearSpan(sewn, p), across = upright ? box.y1 - box.y0 : r - l
+    const size = Math.min(30, (across * 0.86) / textWidth(s, 1), freeHeight(sewn, p.labelAt, upright ? -90 : 0) * 0.5)
+    const at = upright ? pt(p.labelAt.x + size * 0.35, (box.y0 + box.y1) / 2) : pt((l + r) / 2, p.labelAt.y + size * 0.35)
     return { prims: [...out.filter((q) => q.k !== 'text'), { k: 'text', at, s, size, bold: true, anchor: 'middle', angle: upright ? -90 : 0 }], box }
   }
 
@@ -99,18 +99,19 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
   const cuts = p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth], !!p.fold, !!q.pair))
   const sa = p.edges.find((e) => e.sa > 0 && !e.hem)?.sa ?? 0
   const note = c.allowance ? t.sheet.allowanceIn(cm(c.lang, sa) + ' cm') : t.sheet.allowanceOut
-  const room = { front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120 }[p.id]
+  const [left, right] = clearSpan(sewn, p), mid = p.id === 'placket' ? p.labelAt.x : (left + right) / 2
+  const most = { front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120, waistband: 220, cuff: 130, armband: 200 }[p.id], room = p.id === 'placket' ? most : Math.min(most, (right - left) * 0.94)
   const title = big ? 9 * z : 4.2, body = big ? 4.6 * z : 2.9, angle = p.id === 'placket' ? -90 : 0
   const who = [c.owner, c.date].filter(Boolean).join(', ')
-  const lines: { s: string; size: number; bold?: boolean }[] = p.id === 'neckband' || p.id === 'placket'
+  const lines: { s: string; size: number; bold?: boolean }[] = p.id === 'placket' || /band|cuff/.test(p.id)
     ? [{ s: name, size: title, bold: true }, ...wrap(cuts.join(', '), body, room).map((s) => ({ s, size: body })), ...wrap([note, who].filter(Boolean).join('. '), body, room).map((s) => ({ s, size: body }))]
     : [{ s: name, size: title, bold: true }, ...cuts.flatMap((s) => wrap(s, body, room)).map((s) => ({ s, size: body })), ...wrap(note, body, room).map((s) => ({ s, size: body })), ...(who ? wrap(who, body, room).map((s) => ({ s, size: body })) : [])]
   const H = lines.reduce((s, l) => s + l.size * 1.35, 0), free = freeHeight(sewn, p.labelAt, angle)
-  const fit = Math.min(1, (free * 0.86) / H)
+  const fit = Math.min(1, (free * 0.86) / H, room / textWidth(name, title))
   let y = -(H * fit) / 2
   for (const l of lines) {
     y += l.size * 1.35 * fit
-    const r = angle ? pt(p.labelAt.x + y - l.size * 0.3 * fit, p.labelAt.y) : pt(p.labelAt.x, p.labelAt.y + y - l.size * 0.3 * fit)
+    const r = angle ? pt(p.labelAt.x + y - l.size * 0.3 * fit, p.labelAt.y) : pt(mid, p.labelAt.y + y - l.size * 0.3 * fit)
     out.push({ k: 'text', at: r, s: l.s, size: l.size * fit, bold: l.bold, anchor: 'middle', angle })
   }
   return { prims: out, box }
@@ -129,4 +130,19 @@ function freeHeight(poly: Pt[], at: Pt, angle: number): number {
     if (s < 0) lo = Math.min(lo, -s); else hi = Math.min(hi, s)
   }
   return Number.isFinite(lo + hi) ? 2 * Math.min(lo, hi) : 30
+}
+
+/** Room for the title across the piece: between the grainline and the seam, also where the seam curves in. */
+export function clearSpan(poly: Pt[], p: Pick<Piece, 'labelAt' | 'grain'>): [number, number] {
+  const { x, y } = p.labelAt, tall = Math.min(22, freeHeight(poly, p.labelAt, 0) * 0.3)
+  let lo = -Infinity, hi = Infinity
+  for (const h of [y - tall, y, y + tall]) for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length]
+    if (a.y === b.y || (a.y - h) * (b.y - h) > 0) continue
+    const at = a.x + ((h - a.y) / (b.y - a.y)) * (b.x - a.x)
+    if (at < x) lo = Math.max(lo, at); else hi = Math.min(hi, at)
+  }
+  const [g0, g1] = p.grain
+  if (Math.abs(g0.x - g1.x) < 1 && Math.min(g0.y, g1.y) < y + tall && Math.max(g0.y, g1.y) > y - tall) { if (g0.x < x) lo = Math.max(lo, g0.x + 5); else hi = Math.min(hi, g0.x - 9) }
+  return Number.isFinite(hi - lo) ? [lo, hi] : [x - 50, x + 50]
 }

@@ -71,7 +71,7 @@ main { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr)
 .hint { color: var(--soft); font-size: 14px; line-height: 1.4; }
 .hint.bad { color: var(--stop); }
 .text { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
-.choice { display: flex; padding: 3px; gap: 3px; border-radius: 10px; background: var(--well); }
+.choice { display: flex; flex-wrap: wrap; padding: 3px; gap: 3px; border-radius: 10px; background: var(--well); }
 .choice label { flex: 1 1 auto; position: relative; }
 .choice input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
 .choice span { display: grid; place-items: center; min-height: 40px; padding: 2px 10px; border-radius: 7px; text-align: center; font-weight: 600; font-size: 15px; line-height: 1.2; color: var(--soft); }
@@ -137,7 +137,7 @@ main { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr)
 .over > * { pointer-events: auto; }
 .top { top: 14px; }
 .bottom { bottom: 14px; }
-.room .choice { background: var(--mat-deep); }
+.room .choice { flex-wrap: nowrap; background: var(--mat-deep); }
 .room .choice span { color: #c8ddd5; padding-inline: 14px; }
 .room .choice label:hover input:not(:checked) + span { color: #fff; }
 .room .choice input:checked + span { background: var(--on-mat); color: #0b463e; }

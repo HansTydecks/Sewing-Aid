@@ -31,7 +31,7 @@ export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }
         <caption>{P.sizes} ({t.cm})</caption>
         <thead><tr><td /><th scope="col">{P.bodyCol}</th><th scope="col">{P.shirtCol}</th></tr></thead>
         <tbody>
-          {(Object.keys(P.size) as (keyof typeof P.size)[]).map((k) => <tr key={k}><th scope="row">{P.size[k]}</th><td>{body[k] ? cm(lang, body[k]) : ''}</td><td>{cm(lang, f[k])}</td></tr>)}
+          {(Object.keys(P.size) as (keyof typeof P.size)[]).filter((k) => f[k] > 0).map((k) => <tr key={k}><th scope="row">{P.size[k]}</th><td>{body[k] ? cm(lang, body[k]) : ''}</td><td>{cm(lang, f[k])}</td></tr>)}
         </tbody>
       </table>
     </>

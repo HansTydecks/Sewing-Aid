@@ -59,7 +59,7 @@ export class Cloth {
     this.el = Float32Array.from(E, (e) => e.l); this.ek = Float32Array.from(E, (e) => e.k)
     // Bending: hold the two far corners of neighbouring triangles apart at their flat distance.
     const B = E.filter((e) => e.opp.length === 2 && e.opp[0].v !== e.opp[1].v)
-      .map((e) => ({ a: e.opp[0].v, b: e.opp[1].v, l: Math.hypot(e.opp[0].along - e.opp[1].along, e.opp[0].high + e.opp[1].high), k: e.hem ? 12 : 1 }))
+      .map((e) => ({ a: e.opp[0].v, b: e.opp[1].v, l: Math.hypot(e.opp[0].along - e.opp[1].along, e.opp[0].high + e.opp[1].high), k: e.hem ? 5 : 1 }))
     this.ba = Uint32Array.from(B, (b) => b.a); this.bb = Uint32Array.from(B, (b) => b.b)
     this.bl = Float32Array.from(B, (b) => b.l); this.bk = Float32Array.from(B, (b) => b.k)
   }

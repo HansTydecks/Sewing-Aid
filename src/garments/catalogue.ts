@@ -1,13 +1,46 @@
 import type { TshirtOptions } from './tshirt'
 
-export interface Entry { en: string; de: string; /** Ready to sew: the T-shirt draft with these settings. */ preset?: Partial<TshirtOptions> }
+export interface Entry { en: string; de: string; /** Ready to sew: the settings it starts with. */ preset?: Partial<TshirtOptions> }
 export interface Category { en: string; de: string; items: Entry[] }
 
-const PRESETS: Record<string, Partial<TshirtOptions>> = {
-  'T-shirt': { collar: false, placket: false, neckline: 'crew', sleeve: 'short' },
-  'Long-sleeved shirt': { collar: false, placket: false, neckline: 'crew', sleeve: 'long' },
-  'Polo shirt': { collar: true, placket: true, neckline: 'crew', sleeve: 'short' },
-  'Henley shirt': { collar: false, placket: true, neckline: 'crew', sleeve: 'long' },
+/** What a garment is made of. Personal settings such as allowances, buttons and fabric width are left alone. */
+const STYLE = {
+  cloth: 'jersey', stretch: 30, fit: 'regular', chestEase: null, waistShape: 0.4, lengthTo: 'hip', lengthAdj: 0, flare: 0, hemStyle: 'hem', hemRib: 60,
+  sleeve: 'short', sleeveAdj: 0, cuffStyle: 'hem', cuffRib: 60, strap: 45, armholeAdj: 0,
+  neckline: 'crew', neckDepthAdj: 0, neckWidthAdj: 0, bandWidth: 20, bandCloth: 'rib', collar: false, placket: false,
+} satisfies Partial<TshirtOptions>
+
+type Style = Partial<TshirtOptions>
+const SWEAT: Style = { cloth: 'sweat', stretch: 20, waistShape: 0, sleeve: 'long', hemStyle: 'rib', cuffStyle: 'rib', bandWidth: 25 }
+const TANK: Style = { sleeve: 'none', neckline: 'scoop', bandWidth: 15 }
+const PRESETS: Record<string, Style> = {
+  'T-shirt': {},
+  'Long-sleeved shirt': { sleeve: 'long' },
+  'Polo shirt': { collar: true, placket: true },
+  'Henley shirt': { placket: true, sleeve: 'long' },
+  'Tank top': TANK,
+  'Crop top': { fit: 'close', lengthTo: 'crop' },
+  Tunic: { lengthTo: 'thigh', lengthAdj: -30, flare: 180, sleeve: 'threeQuarter', neckline: 'scoop', bandCloth: 'self', bandWidth: 15 },
+  Sweatshirt: { ...SWEAT, fit: 'loose' },
+  Pullover: { ...SWEAT, neckline: 'v' },
+  Turtleneck: { fit: 'close', sleeve: 'long', neckline: 'roll', bandWidth: 55, bandCloth: 'self', stretch: 45 },
+  'Summer dress': { ...TANK, lengthTo: 'knee', flare: 400, waistShape: 1, strap: 50 },
+  'Mini dress': { lengthTo: 'thigh', waistShape: 1, flare: 60, neckline: 'scoop' },
+  'Midi dress': { lengthTo: 'calf', flare: 450, waistShape: 1, neckline: 'v' },
+  'Maxi dress': { ...TANK, lengthTo: 'ankle', flare: 700, waistShape: 1 },
+  'Sweater dress': { cloth: 'sweat', stretch: 25, lengthTo: 'thigh', lengthAdj: 60, flare: 40, sleeve: 'long', cuffStyle: 'rib', neckline: 'high', bandWidth: 50, waistShape: 0.4 },
+  Undershirt: { ...TANK, fit: 'close', bandWidth: 12, strap: 35, lengthAdj: 30 },
+  'Pyjama top': { fit: 'loose', waistShape: 0, sleeve: 'long', cuffStyle: 'rib', placket: true },
+  Nightgown: { fit: 'loose', lengthTo: 'calf', flare: 350, sleeve: 'threeQuarter', neckline: 'scoop', bandCloth: 'self', waistShape: 0 },
+  Nightshirt: { fit: 'loose', lengthTo: 'knee', lengthAdj: -60, flare: 120, sleeve: 'long', placket: true, waistShape: 0 },
+  'Gym shirt': { stretch: 40 },
+  'Yoga top': { ...TANK, fit: 'close', strap: 40, stretch: 50, bandCloth: 'self' },
+  'Compression shirt': { fit: 'close', sleeve: 'long', waistShape: 1, stretch: 60, bandCloth: 'self', bandWidth: 15 },
+  'Tennis dress': { ...TANK, neckline: 'v', lengthTo: 'thigh', lengthAdj: -40, flare: 240, waistShape: 1, stretch: 40 },
+  'Football jersey': { fit: 'loose', waistShape: 0, neckline: 'v', stretch: 25 },
+  'Basketball jersey': { fit: 'loose', waistShape: 0, sleeve: 'none', neckline: 'v', strap: 75, stretch: 25, lengthAdj: 30 },
+  'Rash guard': { fit: 'close', sleeve: 'long', neckline: 'high', bandWidth: 30, bandCloth: 'self', stretch: 60, waistShape: 0.7 },
+  'Beach cover-up': { fit: 'loose', lengthTo: 'thigh', flare: 200, sleeve: 'elbow', neckline: 'v', waistShape: 0, bandCloth: 'self' },
 }
 
 /** English | German, one category per line. */
@@ -33,8 +66,12 @@ Costume and fantasy clothing|Kostüme und Fantasy: Wizard robe|Zauberrobe; Witch
 const two = (s: string) => { const [en, de] = s.split('|').map((x) => x.trim()); return { en, de } }
 export const CATALOGUE: Category[] = SOURCE.trim().split('\n').map((l) => {
   const i = l.indexOf(':')
-  return { ...two(l.slice(0, i)), items: l.slice(i + 1).split(';').map((x) => { const n = two(x); return PRESETS[n.en] ? { ...n, preset: PRESETS[n.en] } : n }) }
+  return { ...two(l.slice(0, i)), items: l.slice(i + 1).split(';').map((x) => { const n = two(x); return PRESETS[n.en] ? { ...n, preset: { ...STYLE, ...PRESETS[n.en], garment: n.en } } : n }) }
 })
+
+const READY = new Map(CATALOGUE.flatMap((c) => c.items).filter((i) => i.preset).map((i) => [i.en, i]))
+/** The catalogue entry behind the current settings. */
+export const entryOf = (garment: string): Entry => READY.get(garment) ?? READY.get('T-shirt')!
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-\s]/g, '')
 /** Finds garments by either language, whatever the page is set to. */

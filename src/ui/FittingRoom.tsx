@@ -6,6 +6,7 @@ import { cm, signed } from '../i18n'
 import { Choice, useText } from './controls'
 import { FIT_STOPS, GarmentView } from './garmentView'
 import { Stage } from './stage'
+import { entryOf } from '../garments/catalogue'
 import type { Shirt } from './useShirt'
 
 export const TONES = ['#d9c3ae', '#f0d9c4', '#c99f7d', '#95694a', '#5b3e2e', '#c9cdca']
@@ -63,7 +64,7 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
 
   return (
     <section className="room" aria-label={t.view.label}>
-      <div ref={host} className="stage" role="img" aria-label={t.view.alt(person.name || t.people.unnamed)} />
+      <div ref={host} className="stage" role="img" aria-label={t.view.alt(person.name || t.people.unnamed, entryOf(draft.options.garment)[lang])} />
       <div className="over top">
         <Choice hideLabel label={t.view.label} value={mode} onChange={(v) => setModes({ ...modes, [step]: v })}
           options={[{ id: 'fabric', name: t.view.fabric }, { id: 'fit', name: t.view.fit }, { id: 'body', name: t.view.body }]} />

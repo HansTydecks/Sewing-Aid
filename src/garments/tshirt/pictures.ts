@@ -1,4 +1,5 @@
 import type { Cutting } from '../../draw/layout'
+import { clearSpan } from '../../draw/piece'
 import type { Picture, Prim, Tone } from '../../draw/prims'
 import { add, along, bezier, bounds, length, lerp, mul, pt, sub, unit, type Box, type Pt } from '../../pattern/geom'
 import type { Edge } from '../../pattern/piece'
@@ -34,12 +35,12 @@ function flat(d: TshirtDraft) {
   const neckF = [...mirror(E('front', 'necklineR')), ...E('front', 'necklineR').slice(1)], neckB = [...mirror(E('back', 'necklineR')), ...E('back', 'necklineR').slice(1)]
   const hole = E('front', 'armholeR'), sh = hole[0], under = hole[hole.length - 1]
   // The arm is lifted until the lower end of the cuff clears the side seam.
-  const len = d.finished.sleeve, cuff = d.finished.cuff / 2
+  const bare = d.options.sleeve === 'none', len = bare ? 1 : d.finished.sleeve, cuff = d.finished.cuff / 2
   let a = 48, dir = pt(1, 0), top = sh, low = sh
   do { a -= 2; const r = (a * Math.PI) / 180; dir = pt(Math.cos(r), Math.sin(r)); top = add(sh, mul(dir, len)); low = add(top, mul(pt(-dir.y, dir.x), cuff)) } while (low.x < under.x + 30 && a > 8)
   const sleeve = [...bezier(sh, add(sh, mul(unit(sub(top, sh)), len * 0.3)), lerp(sh, top, 0.7), top, 12), low, ...[...hole].reverse()]
-  const side = E('front', 'sideR'), hem = E('front', 'hemR')
-  return { front, back, neckF, neckB, hole, sleeve, cuff: [top, low], underarm: [low, under], dir, side, hemY: hem[0].y, hemX: hem[0].x, E, box: bounds([...front, ...back, ...sleeve, ...mirror(sleeve)]) }
+  const side = E('front', 'sideR'), hem = E('front', d.options.hemStyle === 'rib' ? 'ribR' : 'hemR')
+  return { front, back, neckF, neckB, hole, sleeve, cuff: [top, low], underarm: [low, under], dir, side, hemY: hem[0].y, hemX: hem[0].x, bottom: [...hem, ...mirror(hem).slice(1)], E, bare, box: bounds([...front, ...back, ...(bare ? [] : [...sleeve, ...mirror(sleeve)]), pt(0, d.finished.length)]) }
 }
 
 /** Runs parallel to a line, moved by d to its left. */
@@ -49,10 +50,18 @@ const offset = (pts: Pt[], d: number) => pts.map((p, i) => { const t = unit(sub(
 function neckTrim(d: TshirtDraft, f: ReturnType<typeof flat>, fill: Tone): Prim[] {
   const o = d.options, w = o.bandWidth
   if (o.collar) return collarWorn(d, f, fill)
+  if (o.neckline === 'high' || o.neckline === 'roll') return standWorn(d, f, fill)
   const ring = (pts: Pt[]) => [...pts, ...offset(pts, w).reverse()]
   const pw = o.placket ? o.placketWidth / 2 : 0
   const right = f.neckF.filter((p) => p.x >= pw), left = mirror(right)
   return [shape(ring(f.neckB), fill), ...(o.placket ? [shape(ring(right), fill), shape(ring(left), fill)] : [shape(ring(f.neckF), fill)])]
+}
+/** A band that stands up round the neck. Folded over, it also covers its own seam. */
+function standWorn(d: TshirtDraft, f: ReturnType<typeof flat>, fill: Tone): Prim[] {
+  const w = d.options.bandWidth, roll = d.options.neckline === 'roll', n = f.neckF[f.neckF.length - 1], x = n.x - w * 0.12, y = n.y - w
+  const rim = (dip: number) => bezier(pt(x, y), pt(x * 0.5, y + dip), pt(-x * 0.5, y + dip), pt(-x, y), 16)
+  const low = roll ? offset(f.neckF, -7) : f.neckF
+  return [shape([...rim(-9), ...[...rim(16)].reverse()], roll ? fill : 'wrong'), shape([...low, ...rim(16)], fill)]
 }
 function collarWorn(d: TshirtDraft, f: ReturnType<typeof flat>, fill: Tone): Prim[] {
   const o = d.options, c = pt(0, d.finished.neckDepth), p = f.E('front', 'necklineR'), n = p[p.length - 1]
@@ -68,12 +77,26 @@ function buttons(d: TshirtDraft): Prim[] {
   return [shape([pt(-pw, top - 1), pt(pw, top - 1), pt(pw, top + o.placketLength), pt(-pw, top + o.placketLength)], 'rib'), ...d.buttons.map((y): Prim => ({ k: 'dot', at: pt(0, top + y), r: 1.3, fill: 'paper', stroke: 'ink', w: 0.4 }))]
 }
 
+/** Ribbing at hem, cuffs and armholes as it looks on the finished garment. */
+function edging(d: TshirtDraft, f: ReturnType<typeof flat>, fill: Tone = 'rib'): { behind: Prim[]; front: Prim[] } {
+  const o = d.options, out: Prim[] = [], behind: Prim[] = []
+  if (o.hemStyle === 'rib') { const y = f.hemY, h = o.hemRib, x = d.finished.hemWidth / 4; const low = f.bottom.map((p) => pt((p.x / f.hemX) * x, p.y + h)); out.push(shape([...f.bottom, pt(-x, y + h * 0.25), ...[...low].reverse(), pt(x, y + h * 0.25)], fill)) }
+  if (f.bare) {
+    const w = d.finished.armBand, ring = (hole: Pt[]) => [...hole, ...offset(hole, w).reverse()], fr = ring(f.hole), ba = ring(f.E('back', 'armholeR'))
+    behind.push(shape(ba, fill), shape(mirror(ba), fill)); out.push(shape(fr, fill), shape(mirror(fr), fill))
+  } else if (o.cuffStyle === 'rib') {
+    const c = [...f.cuff, ...f.cuff.map((p) => add(p, mul(f.dir, -o.cuffRib))).reverse()]
+    out.push(shape(c, fill), shape(mirror(c), fill))
+  }
+  return { behind, front: out }
+}
+
 function worn(d: TshirtDraft, extra: (f: ReturnType<typeof flat>) => Prim[] = () => [], sleeves = true): Picture {
-  const f = flat(d)
+  const f = flat(d), edge = edging(d, f)
   return frame([
-    shape(f.back, 'wrong'), ...(sleeves ? [shape(f.sleeve, 'right'), shape(mirror(f.sleeve), 'right')] : []), shape(f.front, 'right'),
-    ...buttons(d), ...neckTrim(d, f, 'rib'), ...extra(f),
-  ], sleeves ? grow(f.box, 0, d.options.collar ? 30 : 15, 0, 0) : grow(bounds([...f.front, ...f.back]), 0, 15, 0, 0), 5)
+    shape(f.back, 'wrong'), ...edge.behind, ...(sleeves && !f.bare ? [shape(f.sleeve, 'right'), shape(mirror(f.sleeve), 'right')] : []), shape(f.front, 'right'),
+    ...edge.front, ...buttons(d), ...neckTrim(d, f, 'rib'), ...extra(f),
+  ], sleeves ? grow(f.box, f.bare ? 30 : 0, d.options.collar ? 30 : 15 + (d.options.neckline === 'high' || d.options.neckline === 'roll' ? d.options.bandWidth : 0), f.bare ? 30 : 0, 0) : grow(bounds([...f.front, ...f.back]), 0, 15, 0, 0), 5)
 }
 
 /** One picture per sewing step, drawn from this very pattern. */
@@ -119,8 +142,8 @@ export const pictures = {
   },
 
   band: (d: TshirtDraft): Picture => {
-    const nb = d.shell.neckband, w = d.options.bandWidth, L = bounds(poly(nb)).x1, v = d.options.neckline === 'v', open = d.options.placket
-    const sa = d.options.sa, h = w * 2 + 2 * sa, len = L * 0.9
+    const nb = d.shell.neckband, w = d.options.bandWidth, L = bounds(poly(nb)).x1, v = d.options.neckline === 'v', roll = d.options.neckline === 'roll' ? 2 : 1, open = d.options.placket
+    const sa = d.options.sa, h = w * 2 * roll + 2 * sa, len = L * 0.9
     const nip = v ? nb.find((e) => e.name === 'endR')!.pts.reduce((m, p) => Math.max(m, L - p.x), 0) : 0
     const end = v ? [pt(len, 0), pt(len - nip, h / 2), pt(len, h)] : [pt(len, 0), pt(len, h)]
     const one: Prim[] = open
@@ -167,14 +190,28 @@ export const pictures = {
   },
 
   sides: (d: TshirtDraft): Picture => {
-    const f = flat(d), seam = [...f.underarm, ...f.side.slice(1)]
-    return frame([shape(f.back, 'right'), shape(f.sleeve, 'wrong'), shape(mirror(f.sleeve), 'wrong'), shape(f.front, 'wrong'), sew(seam), sew(mirror(seam))], f.box, 5)
+    const f = flat(d), seam = f.bare ? f.side : [...f.underarm, ...f.side.slice(1)]
+    return frame([shape(f.back, 'right'), ...(f.bare ? [] : [shape(f.sleeve, 'wrong'), shape(mirror(f.sleeve), 'wrong')]), shape(f.front, 'wrong'), sew(seam), sew(mirror(seam))], f.box, 5)
   },
+
+  /** The armhole with its band pinned on, raw edges together. */
+  armbands: (d: TshirtDraft): Picture => {
+    const f = flat(d), w = d.finished.armBand + d.options.sa, ba = f.E('back', 'armholeR'), ring = (h: Pt[]) => [...h, ...offset(h, -w).reverse()]
+    const deep = d.finished.armholeDepth, x = f.hole[0].x, box: Box = { x0: x - deep * 0.85, y0: -25, x1: x + deep * 0.75, y1: deep * 1.45 }
+    return frame([shape(f.back, 'wrong'), shape(ring(ba), 'rib'), shape(f.front, 'right'), shape(ring(f.hole), 'rib'), sew(offset(f.hole, -d.options.sa * 0.9)), ...[f.hole[0], f.hole[f.hole.length - 1]].flatMap(pin)], box, 0)
+  },
+
+  ribs: (d: TshirtDraft) => worn(d, (f) => {
+    const o = d.options, out: Prim[] = []
+    if (o.hemStyle === 'rib') out.push(sew(f.bottom))
+    if (!f.bare && o.cuffStyle === 'rib') { const c = f.cuff.map((p) => add(p, mul(f.dir, -o.cuffRib))); out.push(sew(c), sew(mirror(c))) }
+    return out
+  }),
 
   hems: (d: TshirtDraft) => worn(d, (f) => {
     const h = d.options.hemDepth - 3
     const c = f.cuff.map((p) => add(p, mul(f.dir, -h)))
-    return [sew([pt(-f.hemX, f.hemY - h), pt(f.hemX, f.hemY - h)]), sew(c), sew(mirror(c))]
+    return [...(d.options.hemStyle === 'hem' ? [sew(f.bottom.map((p) => pt(p.x, p.y - h)))] : []), ...(!f.bare && d.options.cuffStyle === 'hem' ? [sew(c), sew(mirror(c))] : [])]
   }),
 
   buttons: (d: TshirtDraft, label: (mm: number) => string): Picture => {
@@ -191,8 +228,8 @@ export const pictures = {
     out.push(line([pt(0, 0), pt(0, c.length + 20)], 'pin', 1.6))
     if (!c.single) out.push(line([pt(c.width, 0), pt(c.width, c.length + 20)], 'pin', 1.6))
     for (const p of c.placed) {
-      const b = bounds(p.poly), full = Math.min(4.6, ((b.x1 - b.x0) * s * 0.9) / (names(p.id).length * 0.52)), fits = full > 2.8, size = fits ? full : 4, [g0, g1] = p.grain
-      out.push(shape(p.poly, 'paper', 0.4), { k: 'text', at: p.at, s: fits ? names(p.id) : String(p.no), size, anchor: 'middle' })
+      const [l, r] = clearSpan(p.poly, { labelAt: p.at, grain: length(p.grain) > 90 ? p.grain : [p.at, p.at] }), full = Math.min(4.6, ((r - l) * s * 0.88) / (names(p.id).length * 0.56)), fits = full > 2.8, size = fits ? full : 4, [g0, g1] = p.grain
+      out.push(shape(p.poly, 'paper', 0.4), { k: 'text', at: pt((l + r) / 2, p.at.y), s: fits ? names(p.id) : String(p.no), size, anchor: 'middle' })
       if (length([g0, g1]) > 90) out.push(line([g0, g1], 'soft', 0.4), ...[[g0, g1], [g1, g0]].map(([a, q]): Prim => { const d = unit(sub(q, a)); return { k: 'line', pts: [a, add(a, pt(d.x * 16 - d.y * 6, d.y * 16 + d.x * 6)), add(a, pt(d.x * 16 + d.y * 6, d.y * 16 - d.x * 6))], close: true, fill: 'soft' } }))
     }
     const pic = frame(out, { x0: 0, y0: 0, x1: c.width, y1: c.length + 20 }, 7), mid = pic.h / 2

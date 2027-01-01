@@ -22,9 +22,10 @@ function bodies(n: number): Measurements[] {
 function options(n: number): TshirtOptions[] {
   const r = rng(7), pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]
   return Array.from({ length: n }, () => ({
-    ...DEFAULTS, fit: pick(['close', 'regular', 'loose'] as const), waistShape: r(), lengthAdj: -100 + r() * 250,
-    sleeve: pick(['short', 'elbow', 'threeQuarter', 'long'] as const), sleeveAdj: -30 + r() * 60,
-    neckline: pick(['crew', 'scoop', 'v'] as const), neckDepthAdj: -15 + r() * 50, neckWidthAdj: -10 + r() * 40,
+    ...DEFAULTS, fit: pick(['close', 'regular', 'loose'] as const), waistShape: r(), lengthAdj: -100 + r() * 250, lengthTo: pick(['crop', 'hip', 'hip', 'thigh', 'knee', 'calf', 'ankle'] as const), flare: r() > 0.5 ? r() * 500 : 0,
+    hemStyle: pick(['hem', 'rib'] as const), cuffStyle: pick(['hem', 'rib'] as const), hemRib: 30 + r() * 60, cuffRib: 30 + r() * 60, strap: 30 + r() * 70, armholeAdj: -10 + r() * 50,
+    sleeve: pick(['none', 'none', 'short', 'elbow', 'threeQuarter', 'long'] as const), sleeveAdj: -30 + r() * 60,
+    neckline: pick(['crew', 'scoop', 'v', 'high', 'roll'] as const), neckDepthAdj: -15 + r() * 50, neckWidthAdj: -10 + r() * 40,
     bandWidth: 10 + r() * 30, bandCloth: pick(['rib', 'self'] as const), hemDepth: 15 + r() * 25, sa: pick([6, 7, 10, 15]),
     placket: r() > 0.5, collar: r() > 0.6, buttonCount: 1 + Math.floor(r() * 5), buttonSize: 9 + r() * 9,
   }))
@@ -41,13 +42,13 @@ describe('T-shirt draft over many bodies and options', () => {
       const get = (x: { panel: string; edge: string }) => length(d.shell[x.panel].find((e) => e.name === x.edge)!.pts)
       const a = get(s.a), b = get(s.b)
       if (s.b.edge.startsWith('cap')) expect(b / a, `case ${i} cap`).toBeCloseTo(1 + CAP_EASE, 3)
-      else if (s.b.panel === 'neckband' && s.a.panel !== 'neckband') expect(b / a).toBeGreaterThan(0.84), expect(b / a).toBeLessThan(1)
+      else if (/band|cuff/.test(s.b.panel) && s.a.panel !== s.b.panel) expect(b / a, `case ${i} ${s.b.panel}`).toBeGreaterThan(s.b.panel === 'neckband' ? 0.84 : 0.7), expect(b / a).toBeLessThan(1)
       else expect(Math.abs(a - b), `case ${i} ${s.a.panel}.${s.a.edge}`).toBeLessThan(0.5)
     }
   })
 
   it('the sleeve goes round the arm', () => {
-    for (const { d, m, i } of drafts) expect(d.finished.upperArm / m.upperArm, `case ${i}`).toBeGreaterThan(0.995)
+    for (const { d, m, o, i } of drafts) if (o.sleeve !== 'none') expect(d.finished.upperArm / m.upperArm, `case ${i}`).toBeGreaterThan(0.995)
   })
 
   it('piece widths add up to the finished chest', () => {

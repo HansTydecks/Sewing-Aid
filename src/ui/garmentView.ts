@@ -65,15 +65,16 @@ export class GarmentView {
     const main = new THREE.Color(colors.fabric), trim = new THREE.Color(colors.trim), c = new THREE.Color()
     const stops = FIT_STOPS.map((s) => ({ at: s.at, c: new THREE.Color(s.color) }))
     for (const p of d.panels) {
-      const isTrim = (p.name === 'neckband' && draft.options.bandCloth === 'rib') || p.name === 'collar'
+      const band = /^(neckband|waistband|cuff|armband|roll)/.test(p.name), added = p.name === 'collar' || p.name === 'roll'
+      const isTrim = (band && draft.options.bandCloth === 'rib') || p.name === 'collar'
       for (let i = p.start; i < p.start + p.count; i++) {
-        if (mode === 'fit' && p.name !== 'collar') {
-          const v = fitValue(d.strain[i], d.gap[i], p.name === 'neckband' ? 120 : draft.options.stretch)
+        if (mode === 'fit' && !added) {
+          const v = fitValue(d.strain[i], d.gap[i], band ? 120 : draft.options.stretch)
           const k = Math.max(1, stops.findIndex((s) => s.at >= v)), a = stops[k - 1], b = stops[k]
           c.copy(a.c).lerp(b.c, (v - a.at) / (b.at - a.at))
-        } else c.copy(isTrim ? trim : main)
+        } else c.copy(isTrim || (added && mode === 'fit') ? trim : main)
         color.set([c.r, c.g, c.b], i * 3)
-        rib[i] = isTrim && p.name === 'neckband' ? 1 : 0
+        rib[i] = isTrim && band ? 1 : 0
       }
       if (!known) this.lines(d, p, line)
     }
@@ -107,7 +108,7 @@ export class GarmentView {
       return best
     }
     const E = Object.entries(d.edges).filter(([k]) => k.startsWith(p.name + '.')).map(([k, v]) => [k.slice(p.name.length + 1), v] as const)
-    const sewn = E.filter(([k]) => /^(shoulder|side|armhole|cap|under|front|back|neckline)/.test(k) && !(p.name === 'neckband' && /^end/.test(k)))
+    const sewn = E.filter(([k]) => /^(shoulder|side|armhole|cap|under|front|back|neckline|rib|join)/.test(k))
     const hem = E.filter(([k]) => /^hem/.test(k)), neck = E.filter(([k]) => /^neckline/.test(k))
     for (let i = p.start; i < p.start + p.count; i++) {
       if (p.name !== 'collar') out[i * 3] = Math.min(99, ...sewn.map(([, v]) => near(v, i)))

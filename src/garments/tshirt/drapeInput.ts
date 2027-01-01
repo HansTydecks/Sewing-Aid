@@ -6,4 +6,7 @@ export const drapeInput = (d: TshirtDraft): DrapeInput => ({
   hemDepth: d.options.hemDepth,
   collar: d.collarShell ? { edges: d.collarShell, height: d.options.collarHeight } : null,
   stretch: d.options.stretch, bandSoft: d.options.bandCloth === 'rib' ? 0.35 : 0.8,
+  weight: d.options.cloth === 'sweat' ? 0.3 : 0.18, body: d.options.cloth === 'sweat' ? 2.5 : 1,
+  stand: d.options.neckline === 'high' || d.options.neckline === 'roll',
+  roll: d.options.neckline === 'roll' ? d.options.bandWidth : 0,
 })

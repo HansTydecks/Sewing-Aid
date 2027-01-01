@@ -16,7 +16,7 @@ export function run([, figure, height, chest, waist, hip, o]: Case) {
 
 /** Counts the open rims of the sewn shirt. */
 export function rims(r: Draped) {
-  const count = new Map<string, number>(), collar = r.panels.find((p) => p.name === 'collar')
+  const count = new Map<string, number>(), collar = r.panels.find((p) => p.name === 'collar' || p.name === 'roll')
   const end = collar ? collar.triStart : r.triangles.length
   for (let t = 0; t < end; t += 3) for (let k = 0; k < 3; k++) {
     const a = r.sewn[r.triangles[t + k]], b = r.sewn[r.triangles[t + ((k + 1) % 3)]], key = a < b ? a + ',' + b : b + ',' + a
@@ -31,7 +31,7 @@ export function rims(r: Draped) {
 export function checkDrape(c: Case) {
   const { r, body, draft } = run(c)
   expect(r.positions.every(Number.isFinite)).toBe(true)
-  // A sewn T-shirt has exactly four openings: neck, hem and two sleeves. A twisted or missed seam changes that.
+  // A sewn T-shirt has exactly four openings: neck, hem and two sleeves or armholes. A twisted or missed seam changes that.
   expect(rims(r)).toBe(4)
   expect(Math.min(...r.gap), 'cloth inside the body').toBeGreaterThan(-0.002)
   expect(r.stats.speed, 'still moving').toBeLessThan(0.02)
@@ -40,7 +40,7 @@ export function checkDrape(c: Case) {
   expect(s[Math.floor(s.length * 0.98)]).toBeLessThan(0.35)
   // It hangs on the shoulders, not round the waist, and the hem is level with the pattern length.
   const ys = (k: string) => r.edges[k].map((i) => r.positions[i * 3 + 1])
-  const hem = ys('back.hemR').reduce((a, b) => a + b, 0) / r.edges['back.hemR'].length
+  const at = draft.options.hemStyle === 'rib' ? 'waistband.openR' : 'back.hemR', hem = ys(at).reduce((a, b) => a + b, 0) / r.edges[at].length
   const top = Math.max(...ys('back.shoulderR')), nape = body.levels.nape / 1000
   expect(Math.abs(top - nape)).toBeLessThan(0.07)
   expect(top - hem).toBeGreaterThan((draft.finished.length / 1000) * 0.8) // a close shirt rides up a little over fuller hips

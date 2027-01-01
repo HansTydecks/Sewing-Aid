@@ -9,7 +9,7 @@ import { buildGuide } from '../garments/tshirt/guide'
 import { cm, type Dict } from '../i18n'
 import { pt } from '../pattern/geom'
 
-export interface Job { t: Dict; lang: Lang; draft: TshirtDraft; m: Measurements; owner: string; date: string; paper: Paper; machine: Machine; fabricWidth: number; allowance: boolean }
+export interface Job { /** What the garment is called, in the reader's language. */ name: string; t: Dict; lang: Lang; draft: TshirtDraft; m: Measurements; owner: string; date: string; paper: Paper; machine: Machine; fabricWidth: number; allowance: boolean }
 
 const PAPER: Record<Paper, [number, number]> = { a4: [210, 297], letter: [215.9, 279.4] }
 const MARGIN = 10
@@ -91,10 +91,10 @@ export async function makeTiled(j: Job, plan = tiledPattern(j)): Promise<jsPDF> 
   const { jsPDF } = await import('jspdf'), { t } = j, [pw, ph] = PAPER[j.paper]
   const doc = new jsPDF({ unit: 'mm', format: [pw, ph], compress: true }), pages = plan.tiles.length + 1
   const txt = (s: string, x: number, y: number, size: number, bold = false, tone: Tone = 'ink') => draw(doc, [{ k: 'text', at: pt(x, y), s, size, bold, tone }])
-  doc.setProperties({ title: 'T-Shirt' })
+  doc.setProperties({ title: j.name })
 
   // ---- First page: test square, what goes where
-  txt('T-Shirt', MARGIN, 22, 9, true)
+  txt(j.name, MARGIN, 22, 9, true)
   txt([j.owner, t.pdf.made(j.date)].filter(Boolean).join('. '), MARGIN, 30, 4)
   draw(doc, testSquare(t), MARGIN, 38)
   let y = 42
@@ -135,7 +135,7 @@ export async function makeTiled(j: Job, plan = tiledPattern(j)): Promise<jsPDF> 
     if (near(q.row + 1, q.col)) half(tw / 2, th, 0, -1, `${row}${n}|${below}${n}`)
     F.push({ k: 'text', at: pt(3, 9), s: row + n, size: 8, bold: true, tone: 'faint' })
     draw(doc, F, MARGIN, MARGIN)
-    txt(`${t.pdf.sheet(row + n)}, ${t.pdf.page(i + 2, pages)}. T-Shirt${j.owner ? ', ' + j.owner : ''}`, MARGIN, ph - 4.5, 2.8, false, 'soft')
+    txt(`${t.pdf.sheet(row + n)}, ${t.pdf.page(i + 2, pages)}. ${j.name}${j.owner ? ', ' + j.owner : ''}`, MARGIN, ph - 4.5, 2.8, false, 'soft')
   })
   return doc
 }
@@ -143,11 +143,11 @@ export async function makeTiled(j: Job, plan = tiledPattern(j)): Promise<jsPDF> 
 export async function makeA0(j: Job, plan = a0Pattern(j)): Promise<jsPDF> {
   const { jsPDF } = await import('jspdf'), { t } = j, size: [number, number] = [841, 1189]
   const doc = new jsPDF({ unit: 'mm', format: size, compress: true })
-  doc.setProperties({ title: 'T-Shirt' })
+  doc.setProperties({ title: j.name })
   plan.forEach((sheet, i) => {
     if (i) doc.addPage(size)
     draw(doc, sheet.flatMap((p) => p.prims), 20, 20, 1, true)
-    draw(doc, [{ k: 'text', at: pt(20, size[1] - 18), s: ['T-Shirt', j.owner, j.date, t.pdf.page(i + 1, plan.length)].filter(Boolean).join(', '), size: 7, bold: true }])
+    draw(doc, [{ k: 'text', at: pt(20, size[1] - 18), s: [j.name, j.owner, j.date, t.pdf.page(i + 1, plan.length)].filter(Boolean).join(', '), size: 7, bold: true }])
   })
   return doc
 }
@@ -161,7 +161,7 @@ export function makeSvg(j: Job): string {
 export async function makeGuide(j: Job): Promise<jsPDF> {
   const { jsPDF } = await import('jspdf'), { t } = j, [pw, ph] = PAPER[j.paper], L = 16, R = pw - 16, bottom = ph - 18
   const doc = new jsPDF({ unit: 'mm', format: [pw, ph], compress: true }), g = buildGuide(j.draft, t, j.lang, j.machine, j.fabricWidth)
-  doc.setProperties({ title: `T-Shirt: ${plain(t.pdf.guideTitle)}` })
+  doc.setProperties({ title: `${plain(j.name)}: ${plain(t.pdf.guideTitle)}` })
   let y = 24
   const split = (s: string, w: number, size: number, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size * PT); return doc.splitTextToSize(plain(s), w) as string[] }
   const put = (lines: string[], x: number, size: number, bold = false, tone: Tone = 'ink') => { for (const s of lines) { draw(doc, [{ k: 'text', at: pt(x, y), s, size, bold, tone }]); y += size * 1.42 } }
@@ -170,7 +170,7 @@ export async function makeGuide(j: Job): Promise<jsPDF> {
 
   const done = g.steps[g.steps.length - 1].picture!, dw = 62
   picture(done, R - dw, 14, dw)
-  put(['T-Shirt'], L, 10, true)
+  put([j.name], L, 10, true)
   put(split([t.pdf.guideTitle, j.owner, j.date].filter(Boolean).join(', '), R - dw - L - 6, 4.2), L, 4.2)
   y += 6
   put([t.sew.need], L, 5.4, true)

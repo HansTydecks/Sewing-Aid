@@ -1,8 +1,15 @@
 # Sewing-Aid
 
-Made-to-measure sewing patterns with a 3D fitting. Enter a person's measurements, see them as a 3D figure wearing the shirt, choose fit, neckline, collar and buttons, then print the pattern with illustrated sewing steps. English and German.
+Made-to-measure sewing patterns with a 3D fitting. Enter a person's measurements, see them as a 3D figure wearing the garment, choose fit, length, sleeves, neckline, collar and buttons, then print the pattern with illustrated sewing steps. English and German.
 
-The first garment is the **T-shirt**, which also makes long-sleeved, henley and polo shirts. The app lists 398 garments; the others are planned.
+The app lists 398 garments. **27 are ready**, all sewn from knit fabric and drafted from one base pattern:
+
+- **Tops:** T-shirt, long-sleeved shirt, polo, henley, tank top, crop top, tunic, sweatshirt, pullover, turtleneck
+- **Dresses:** summer, mini, midi, maxi and sweater dress
+- **Underwear and nightwear:** undershirt, pyjama top, nightgown, nightshirt
+- **Sport and beach:** gym shirt, yoga top, compression shirt, tennis dress, football jersey, basketball jersey, rash guard, beach cover-up
+
+Each one is a starting point; every option can still be changed. Skirts, trousers, woven garments and the rest are planned.
 
 Everything runs in the browser. There is no server and no login, and measurements never leave the device.
 
@@ -29,7 +36,7 @@ Anyone with the address can open the page. Each visitor's measurements stay in t
 ## Before you cut good fabric
 
 1. Print at **100 %** ("actual size") and measure the test square. It must be exactly 10 cm.
-2. Sew one test shirt from cheap jersey. The app works from measurements and a cloth simulation. Only a worn shirt shows how it feels.
+2. Sew one test garment from cheap fabric of the same stretch. The app works from measurements and a cloth simulation. Only a worn garment shows how it feels.
 
 ## How it works
 
@@ -50,7 +57,7 @@ The body is the MakeHuman base mesh (CC0). `npm run assets` rebuilds `public/bod
 
 ### Adding a garment
 
-`src/garments/types.ts` describes what a garment provides. Add a folder next to `tshirt/`, then mark the entry in `src/garments/catalogue.ts` as ready.
+A garment that fits the knit base needs only a set of options in `PRESETS` in `src/garments/catalogue.ts`; `tests/presets.test.ts` then checks it on several bodies. Anything else needs its own base: `src/garments/types.ts` describes what it provides, in a folder next to `tshirt/`.
 
 ## What is checked
 
@@ -63,4 +70,4 @@ Compared with the FreeSewing "Teagan" T-shirt at the same chest width (two adult
 
 ## Not included yet
 
-Bust darts (the app says when one would help), woven shirts, children's bodies, photo scans and DXF files.
+Skirts and trousers, hoods and pockets, bust darts (the app says when one would help), woven garments, children's bodies, photo scans and DXF files.

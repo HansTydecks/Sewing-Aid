@@ -8,9 +8,9 @@ import { area } from '../src/pattern/geom'
 
 const m = measurementsOf({ id: '', name: '', figure: 'female', measured: {}, required: { height: 1680, chest: 1100, waist: 960, hip: 1160 } })
 const job = (o: Partial<TshirtOptions> = {}, x: Partial<Job> = {}): Job => ({
-  t: dicts.de, lang: 'de', draft: draftTshirt(m, { ...DEFAULTS, ...o }), m, owner: 'Żaneta Müller', date: '1.1.2027', paper: 'a4', machine: 'sewing', fabricWidth: 150, allowance: true, ...x,
+  name: 'T-Shirt', t: dicts.de, lang: 'de', draft: draftTshirt(m, { ...DEFAULTS, ...o }), m, owner: 'Żaneta Müller', date: '1.1.2027', paper: 'a4', machine: 'sewing', fabricWidth: 150, allowance: true, ...x,
 })
-const variants: Partial<TshirtOptions>[] = [{}, { neckline: 'v', sleeve: 'long' }, { placket: true }, { collar: true, fit: 'loose' }]
+const variants: Partial<TshirtOptions>[] = [{}, { neckline: 'v', sleeve: 'long' }, { placket: true }, { collar: true, fit: 'loose' }, { sleeve: 'none', neckline: 'roll', bandWidth: 60, hemStyle: 'rib' }, { cloth: 'sweat', sleeve: 'long', cuffStyle: 'rib', hemStyle: 'rib', lengthTo: 'knee', flare: 300 }]
 
 describe('print files', () => {
   it('pieces keep their true size, do not overlap, and every part lies on a printed page', () => {

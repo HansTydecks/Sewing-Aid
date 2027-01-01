@@ -29,12 +29,14 @@ function lays(pieces: Piece[]): Lay[] {
 }
 
 export function buildGuide(d: TshirtDraft, t: Dict, lang: Lang, machine: Machine, fabricWidth: number): Guide {
-  const o = d.options, len = (mm: number, digits = 1) => `${cm(lang, mm, digits)} cm`, over = machine === 'overlocker'
+  const o = d.options, bare = o.sleeve === 'none', len = (mm: number, digits = 1) => `${cm(lang, mm, digits)} cm`, over = machine === 'overlocker'
   const gap = d.buttons.length > 1 ? d.buttons[1] - d.buttons[0] : 0
   const c: StepContext = {
     over, sa: len(o.sa), placketSa: len(Math.min(o.sa, o.placketWidth / 2 - 4)), hem: len(o.hemDepth), band: len(o.bandWidth), ribbed: o.bandCloth === 'rib',
     placketWidth: len(o.placketWidth), placketLength: len(o.placketLength), top: o.overlap, buttons: d.buttons.length, buttonSize: `${num(lang, o.buttonSize)} mm`,
-    buttonhole: `${num(lang, d.buttonhole)} mm`, firstButton: len(d.buttons[0] ?? 0), buttonGap: len(gap), sleeveLong: o.sleeve === 'long',
+    buttonhole: `${num(lang, d.buttonhole)} mm`, firstButton: len(d.buttons[0] ?? 0), buttonGap: len(gap), sleeveLong: o.sleeve === 'long', roll: o.neckline === 'roll', stand: o.neckline === 'roll' || o.neckline === 'high',
+    sleeveless: bare, hemBody: o.hemStyle === 'hem', hemSleeve: !bare && o.cuffStyle === 'hem', ribBody: o.hemStyle === 'rib', ribSleeve: !bare && o.cuffStyle === 'rib',
+    bodyRib: len(o.hemRib), sleeveRib: len(o.cuffRib), armBand: len(d.finished.armBand),
   }
   const G = t.guide, steps: Step[] = [], add = (id: string, s: StepText, picture?: Picture) => steps.push({ id, ...s, picture })
   const plan = cutting(lays(d.pieces), fabricWidth * 10), plan_ = pictures.cutting(plan, (id) => t.piece[id as Piece['id']], t.sew.fold)
@@ -54,24 +56,28 @@ export function buildGuide(d: TshirtDraft, t: Dict, lang: Lang, machine: Machine
     add('placketTurn', G.placketTurn(c), pictures.placket(d, 'turn'))
   } else {
     const v = o.neckline === 'v'
-    add('band', o.placket ? G.bandFlat(c) : v ? G.bandV(c) : G.bandLoop(c), pictures.band(d))
+    add('band', o.placket ? G.bandFlat(c) : v ? G.bandV(c) : c.stand ? G.standLoop(c) : G.bandLoop(c), pictures.band(d))
     add('bandSew', o.placket ? G.bandSewFlat(c) : v ? G.bandSewV(c) : G.bandSew(c), pictures.neckline(d))
   }
-  add('sleeves', G.sleeves(c), pictures.sleeve(d))
-  add('sides', G.sides(c), pictures.sides(d))
-  add('hems', G.hems(c), pictures.hems(d))
+  if (!bare) add('sleeves', G.sleeves(c), pictures.sleeve(d))
+  add('sides', bare ? G.sidesPlain(c) : G.sides(c), pictures.sides(d))
+  if (bare) add('armbands', G.armbands(c), pictures.armbands(d))
+  if (c.ribBody || c.ribSleeve) add('ribs', G.ribs(c), pictures.ribs(d))
+  if (c.hemBody || c.hemSleeve) add('hems', G.hems(c), pictures.hems(d))
   if (o.placket) add('buttons', G.buttons(c), pictures.buttons(d, (mm) => len(mm)))
   add('finish', G.finish(), pictures.done(d))
 
   const box = (id: string) => { const b = bounds(cutLine(d.pieces.find((p) => p.id === id)!)); return pt(b.x1 - b.x0, b.y1 - b.y0) }
-  const S = t.sew, materials: Guide['materials'] = [{ text: S.fabric(num(lang, fabricLength(plan) / 1000, 1), num(lang, fabricWidth)), more: S.fabricMore(num(lang, o.stretch)) }]
-  if (d.pieces.some((p) => p.id === 'neckband') && o.bandCloth === 'rib') { const b = box('neckband'); materials.push({ text: S.ribbing(num(lang, Math.ceil((b.x * 2) / 10 + 1), 0), num(lang, Math.ceil(b.y / 10 + 1), 0)) }) }
+  const S = t.sew, materials: Guide['materials'] = [{ text: S.fabric(num(lang, fabricLength(plan) / 1000, 1), num(lang, fabricWidth), o.cloth === 'sweat'), more: S.fabricMore(num(lang, o.stretch)) }]
+  // Ribbing stretches crosswise, so all strips lie across it, one below the other. Cuffs and armhole bands go side by side.
+  const ribs = d.pieces.filter((p) => p.cut.some((q) => q.cloth === 'rib')).map((p) => { const b = box(p.id), n = p.fold ? 1 : 2; return { w: b.x * 2 + (n - 1) * 10, h: b.y } })
+  if (ribs.length) materials.push({ text: S.ribbing(num(lang, Math.ceil(Math.max(...ribs.map((r) => r.w)) / 10 + 1), 0), num(lang, Math.ceil(ribs.reduce((s, r) => s + r.h + 10, 0) / 10), 0)) })
   if (o.placket) {
     const p = box('placket'), k = o.collar ? box('collar') : pt(0, 0)
     const w = Math.max(2 * p.x, 2 * k.x), h = p.y + k.y
     materials.push({ text: S.interfacing(`${num(lang, Math.ceil(w / 10 + 1), 0)} × ${num(lang, Math.ceil(h / 10 + 1), 0)}`) }, { text: S.buttons(o.buttonCount, num(lang, o.buttonSize)) })
   }
-  materials.push({ text: over ? S.overThread : S.thread }, { text: S.needle }, { text: S.twin })
+  materials.push({ text: over ? S.overThread : S.thread }, { text: S.needle(o.cloth === 'sweat') }, { text: S.twin })
   if (over) materials.splice(-2, 0, { text: S.thread })
   if (o.collar) materials.push({ text: S.tape })
 

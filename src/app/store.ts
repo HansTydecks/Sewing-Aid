@@ -60,7 +60,7 @@ export function readPeople(x: unknown): Person[] {
 function readOptions(x: unknown): TshirtOptions {
   const o = (x ?? {}) as Record<string, unknown>, out = { ...DEFAULTS } as Record<string, unknown>
   const nullable = ['chestEase', 'buttonGap']
-  const choices: Record<string, string[]> = { fit: ['close', 'regular', 'loose'], sleeve: ['short', 'elbow', 'threeQuarter', 'long'], neckline: ['crew', 'scoop', 'v'], bandCloth: ['rib', 'self'], overlap: ['left', 'right'] }
+  const choices: Record<string, string[]> = { fit: ['close', 'regular', 'loose'], sleeve: ['none', 'short', 'elbow', 'threeQuarter', 'long'], neckline: ['crew', 'scoop', 'v', 'high', 'roll'], cloth: ['jersey', 'sweat'], lengthTo: ['crop', 'hip', 'thigh', 'knee', 'calf', 'ankle'], hemStyle: ['hem', 'rib'], cuffStyle: ['hem', 'rib'], bandCloth: ['rib', 'self'], overlap: ['left', 'right'] }
   for (const k in DEFAULTS) {
     const v = o[k]
     if (nullable.includes(k) ? v === null || Number.isFinite(v) : typeof v === typeof out[k] && (typeof v !== 'number' || Number.isFinite(v)) && (!choices[k] || choices[k].includes(v as string))) out[k] = v
