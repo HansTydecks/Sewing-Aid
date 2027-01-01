@@ -1,3 +1,4 @@
+import { initialLace, readLace, trimRun } from '../src/garments/lingerie/lace'
 import { expect, it } from 'vitest'
 import { measurementsOf } from '../src/body/measurements'
 import { makeA0, makeGuide, makeSvg, makeTiled, type Job } from '../src/export/files'
@@ -73,4 +74,27 @@ it('guards fit and filters malformed saved measurements', () => {
     Bra: { under: 780 },
     Panties: {},
   })
+})
+
+it('restores valid design choices and rejects invalid stored values', () => {
+  const lace = { ...initialLace, motif: 'deco' as const, repeat: 72, pair: true, thread: '#123abc' }
+  expect(readLace(lace)).toEqual(lace)
+  expect(readLace({ repeat: -1, thread: 'red' })).toEqual(initialLace)
+})
+it.each(styles)('%s places mirrored embroidery on the outer panels only', name => {
+  const draft = draftLingerie(body(), name)
+  const model = lingerieModel(draft,{ fabric: '#463349', trim: '#110823', button: '#ffffff', lace: initialLace })
+  const panels = model.children.filter(m=>m instanceof Mesh && m.geometry.attributes.stitchMM) as Mesh[]
+  expect(panels).toHaveLength(draft.cups ? 4 : 2)
+  for(const p of panels){
+    const a=p.geometry.attributes.stitchMM
+    expect(a.count).toBe(p.geometry.attributes.position.count)
+    expect(a.array.every(Number.isFinite)).toBe(true)
+  }
+  if(draft.cups) expect(panels[0].geometry.attributes.stitchMM.array).toEqual(panels[2].geometry.attributes.stitchMM.array)
+})
+it.each(styles)('%s measures uncontracted trim before elastic reduction', name=>{
+  const d=draftLingerie(body(),name,{binding:8})
+  expect(trimRun(d)).toBeCloseTo(trimRun(draftLingerie(body(),name,{binding:0})))
+  expect(trimRun(d)).toBeGreaterThan(300)
 })

@@ -34,3 +34,11 @@ These original drafts use general construction and fitting techniques. The numer
 - Cloth Habit, [Attaching straps and closures](https://clothhabit.com/watson-sew-along-attaching-bra-straps-closures/). Match hardware widths and account for the fastener pockets. This design uses ready-made adjustable straps and an overlapping attachment.
 - Cloth Habit, [Bikini alterations](https://clothhabit.com/watson-sew-along-3-bikini-alterations/) and [Cutting and sewing the bikini](https://clothhabit.com/watson-sew-along-cutting-sewing-bikini/). Changing a leg curve changes its length. Recalculate both loops and enclose both gusset joins with a cotton knit lining.
 - Megan Nielsen, [How to sew underwear with fabric bands](https://blog.megannielsen.com/2021/12/how-to-sew-underwear-with-fabric-bands/). Stretch and recovery both matter. Quarter-marking helps distribute tension. Fabric bands require their own ratios, so the lengths here apply only to fold-over elastic.
+
+## Lace and embellishments
+
+In Design, open **Lace and embellishments** (German **Spitze und Verzierungen**). The four original lingerie drafts share one saved design palette. Select a floral, vine or Art Deco repeat, then adjust the colour, spacing and placement. Plain removes the motif. Switch off scalloped edging and choose None for an undecorated garment. The colour presets update the shared fabric and elastic colours.
+
+**Matching set on person** pairs the full triangle with high briefs and the plunge bralette with bikini briefs. The selected style alone is drafted and printed. In **View garment alone**, rotate and zoom to check the details. PNG saves the current angle with a transparent background. These previews require WebGL.
+
+The lace is illustrated over opaque lining. The repeat is approximate on the figure. For a real overlay, test both fabrics together for stretch and recovery. Mirror the lace across the centre front and check that motifs meet at seams. Keep the inner gusset smooth. The trim estimate sums both cup rims on both sides, or the waist and both leg openings, before elastic reduction. Add extra length for joining, matching and samples. Decorations are not extra pattern pieces.

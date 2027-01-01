@@ -1,3 +1,4 @@
+import { laceShader,laceUniforms,setLace } from './lace'
 import * as T from 'three'
 import type { Person } from '../body/measurements'
 import { landmark, type BodyData } from '../body/mesh'
@@ -67,10 +68,12 @@ export const hairColours = ['#281e20', '#58372b', '#905037', '#ce9e60', '#c4bcb4
 
 /** A fitted, opaque base layer. Lingerie is a style projection on the surface, never a strain calculation. */
 const cover = `
+${laceShader}
 varying vec3 vBody;
 varying float vTorso, vHair;
 uniform vec3 scalp;
 uniform vec4 levels;
+uniform float crotchY;
 uniform vec4 cup;
 uniform vec4 brief;
 uniform vec3 fabric;
@@ -86,7 +89,9 @@ vec3 dressed(vec3 skin){
   float bust=levels.x, waist=levels.y, hips=levels.z, size=levels.w;
   vec3 slate=vec3(.039,.059,.085);
   float lower=hips-125.*size;
-  float leg=lower+smoothstep(brief.y*.48,185.*size,x)*mix(75.,145.,smoothstep(-60.,75.,z))*size;
+  float highCut=clamp(brief.x/100.,0.,1.);
+  float leg=crotchY-7.*size+smoothstep(brief.y*.43,180.*size,x)*mix(79.,145.-26.*highCut,smoothstep(-60.,75.,z))*size;
+  leg=min(leg,waist-brief.x-28.*size);
   float hem=brief.z>0.?leg:lower+10.*size;
   float top=waist-brief.x;
   float bottom=min(top-y,y-hem);
@@ -112,6 +117,16 @@ vec3 dressed(vec3 skin){
   if(cup.w!=2. && z>55. && vTorso>0. && lining>0.) skin=slate;
   float edging=max(max(fillEdge(7.-upper),fillEdge(band)),fillEdge(1.-abs(x-centre))*.45);
   vec3 bra=cup.w==0.?slate:mix(fabric,trim*.72,edging);
+  if(abs(cup.w)==1.){
+    float edgeDist=min(x-inner,centre+width-x);
+    vec3 lace=lacePanel(bra,vec2(atan(x,z)*145.,h),edgeDist,x-centre);
+    bra=mix(bra,lace,fillEdge(min(panels,z-10.)-3.));
+    if(z>0.)bra=ribbon(bra,vec2(vBody.x,h+10.),trim);
+  }
+  if(brief.z>0.){
+    pants=lacePanel(pants,vec2(atan(x,z)*160.,y-top),bottom,x-86.*size);
+    if(z>0.)pants=ribbon(pants,vec2(vBody.x,y-top+11.),trim);
+  }
   float area=min(vTorso, max(bottom,upper));
   vec3 cloth=bottom>upper?pants:bra;
   float knit=1.-smoothstep(.35,1.3,fwidth(y));
@@ -126,6 +141,8 @@ export class Appearance {
   private hair?: T.Mesh
   private covered = false
   private uniforms = {
+    ...laceUniforms(),
+    crotchY:{value:0},
     levels: { value: new T.Vector4() },
     cup: { value: new T.Vector4() },
     brief: { value: new T.Vector4() },
@@ -164,11 +181,13 @@ export class Appearance {
           'vec3 soak=mix(vec3(.24,.09,.05)*smoothstep(.02,.4,material.diffuseColor.r),vec3(0.),clothy); vec3 irradiance = saturate((dot(geometryNormal,directLight.direction)+soak)/(1.+soak)) * directLight.color;'))
     }
   }
-  dress(d: LingerieDraft | undefined, look: Look, figure: Person['figure']) {
+  dress(d: LingerieDraft | undefined, look: Look, figure: Person['figure'], partner?:LingerieDraft) {
     const u = this.uniforms
-    if (d?.cups) u.cup.value.set(d.options.base, d.options.gap, d.options.height, d.options.garment === 'Bra' ? 1 : -1)
+    const top=d?.cups?d:partner, bottom=d?.cups?partner:d
+    if(d)setLace(u,look.lace)
+    if (top?.cups) u.cup.value.set(top.options.base, top.options.gap, top.options.height, top.options.garment === 'Bra' ? 1 : -1)
     else u.cup.value.set(160, 8, 180, figure === 'male' ? 2 : 0)
-    if (d && !d.cups) u.brief.value.set(Math.max(-25, Math.min(110, (700 - d.options.rise) * 0.5)), d.options.gusset, 1, 0)
+    if (bottom && !bottom.cups) u.brief.value.set(Math.max(-25, Math.min(110, (700 - bottom.options.rise) * 0.5)), bottom.options.gusset, 1, 0)
     else u.brief.value.set(52, 70, 0, 0)
     u.fabric.value.set(look?.fabric ?? '#364657')
     u.trim.value.set(look?.trim ?? '#364657')
@@ -237,7 +256,11 @@ export class Appearance {
     const p = worn(d, b).slice(), look = rig.faces[f], k = b.measured.height / 1700
     look.index.forEach((v, i) => { for (let c = 0; c < 3; c++) p[v * 3 + c] += look.delta[i * 3 + c] * k })
 
+    // The bottom of the centre seam stays above the inner thigh, even when the hip landmark moves with build and hip circumference.
+    let crotch = hip
     const base = d.figures[f].base, shoulder = landmark(d, base, 'l-shoulder'), leg = landmark(d, base, 'l-upper-leg'), torso = new Float32Array(d.vertices)
+    for (let i = 0; i < d.vertices * 3; i += 3) if (Math.abs(base[i]) < 1.5 && p[i + 1] > hip - 205) crotch = Math.min(crotch, p[i + 1])
+    this.uniforms.crotchY.value = crotch
     for (let i = 0; i < d.vertices; i++) {
       const x = Math.abs(base[3 * i]), y = base[3 * i + 1]
       torso[i] = Math.min(shoulder[1] + 104 - y, shoulder[0] + (y < leg[1] + 160 ? 65 : 12) - x)

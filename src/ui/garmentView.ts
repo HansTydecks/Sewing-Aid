@@ -22,8 +22,9 @@ export const FIT_STOPS = [
 ]
 export function fitValue(strain: number, gap: number, stretch: number): number {
   const tight = Math.max(0, strain - 0.005) / Math.max(0.04, (stretch / 100) * 0.5)
-  if (tight > 0.06) return Math.min(1, tight)
-  return -Math.min(1, Math.max(0, gap - 0.008) / 0.055)
+  // Where both are small, one colour runs into the other.
+  const t = Math.max(0, Math.min(1, (tight - 0.02) / 0.1)), loose = Math.min(1, Math.max(0, gap - 0.008) / 0.055)
+  return Math.min(1, tight) * t - loose * (1 - t)
 }
 
 const STOPS = FIT_STOPS.map((s) => ({ at: s.at, c: new THREE.Color(s.color) }))
