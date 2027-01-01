@@ -36,7 +36,7 @@ export function ShirtStep({ shirt }: { shirt: Shirt }) {
       <Group title={S.fitGroup} open>
         <Choice label={S.fit} value={o.fit} onChange={(fit) => setShirt({ fit, chestEase: null })} options={[{ id: 'close', name: S.close }, { id: 'regular', name: S.regular }, { id: 'loose', name: S.loose }]} />
         <Length label={S.ease} hint={S.easeHint} plus value={f.chest - m.chest} min={-60} max={400} step={10} onChange={(chestEase) => setShirt({ chestEase })} />
-        <Choice label={S.waistShape} value={o.waistShape < 0.15 ? 'straight' : 'shaped'} onChange={(v) => setShirt({ waistShape: v === 'straight' ? 0 : 0.7 })} options={[{ id: 'straight', name: S.straight }, { id: 'shaped', name: S.shaped }]} />
+        <Choice label={S.waistShape} value={o.waistShape < 0.2 ? 'straight' : o.waistShape < 0.7 ? 'light' : 'shaped'} onChange={(v) => setShirt({ waistShape: { straight: 0, light: 0.4, shaped: 1 }[v] })} options={[{ id: 'straight', name: S.straight }, { id: 'light', name: S.light }, { id: 'shaped', name: S.shaped }]} />
         <Length label={S.length} hint={S.lengthHint} step={10} {...shift('lengthAdj', f.length, -200, 400)} />
         <Choice label={S.sleeve} value={o.sleeve} onChange={(sleeve) => setShirt({ sleeve, sleeveAdj: 0 })} options={[{ id: 'short', name: S.short }, { id: 'elbow', name: S.elbow }, { id: 'threeQuarter', name: S.threeQuarter }, { id: 'long', name: S.long }]} />
         <Length label={S.sleeveLength} step={10} {...shift('sleeveAdj', f.sleeve, -100, 120)} />

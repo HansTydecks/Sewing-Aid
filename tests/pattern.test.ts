@@ -114,6 +114,22 @@ function segDist(p: { x: number; y: number }, a: { x: number; y: number }, b: { 
   return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y))
 }
 
+describe('side seams', () => {
+  it('straight sides stay between chest and hips, shaped ones come in, and nothing crosses the fold', () => {
+    for (const m of bodies(40)) for (const fit of ['close', 'regular', 'loose'] as const) {
+      const [a, b, c] = [0, 0.4, 1].map((waistShape) => draftTshirt(m, { ...DEFAULTS, fit, waistShape }))
+      const { chest, hip } = a.finished
+      expect(a.finished.waist).toBeLessThanOrEqual(Math.max(chest, hip, m.waist * 1.25) + 1)
+      expect(b.finished.waist).toBeLessThanOrEqual(a.finished.waist + 0.01)
+      expect(c.finished.waist).toBeLessThanOrEqual(b.finished.waist + 0.01)
+      for (const p of a.pieces) if (p.fold) for (const q of cutLine(p)) expect(q.x).toBeGreaterThan(-0.01)
+    }
+  })
+  it('numbers the pieces without gaps', () => {
+    for (const o of [{}, { placket: true }, { collar: true }]) expect(draftTshirt(anna, { ...DEFAULTS, ...o }).pieces.map((p) => p.no)).toEqual(draftTshirt(anna, { ...DEFAULTS, ...o }).pieces.map((_, i) => i + 1))
+  })
+})
+
 const anna = measurementsOf({ id: 'a', name: 'Anna', figure: 'female', measured: {}, required: { height: 1680, chest: 920, waist: 760, hip: 1000 } })
 
 describe('checks', () => {

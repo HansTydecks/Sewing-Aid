@@ -59,7 +59,7 @@ export const en = {
     title: 'How should it look?', garment: 'Garment', all: 'All garments',
     fitGroup: 'Fit', fit: 'Fit', close: 'Close', regular: 'Regular', loose: 'Loose',
     ease: 'Extra width at the chest', easeHint: 'Compared with the body. Negative values stretch the fabric.',
-    waistShape: 'Side seams', straight: 'straight', shaped: 'shaped',
+    waistShape: 'Side seams', straight: 'Straight', light: 'Lightly shaped', shaped: 'Shaped',
     length: 'Body length', lengthHint: 'Measured from the neck point of the shoulder',
     sleeve: 'Sleeves', short: 'Short', elbow: 'Elbow', threeQuarter: '3/4', long: 'Long', sleeveLength: 'Sleeve length',
     neckGroup: 'Neckline and collar', neckline: 'Neckline', crew: 'Crew', scoop: 'Scoop', v: 'V-neck',

@@ -49,7 +49,7 @@ export const de: Dict = {
     title: 'Wie soll es aussehen?', garment: 'Kleidungsstück', all: 'Alle Kleidungsstücke',
     fitGroup: 'Passform', fit: 'Passform', close: 'Eng', regular: 'Normal', loose: 'Weit',
     ease: 'Mehrweite an der Brust', easeHint: 'Gegenüber dem Körper. Bei Minuswerten dehnt sich der Stoff.',
-    waistShape: 'Seitennähte', straight: 'gerade', shaped: 'tailliert',
+    waistShape: 'Seitennähte', straight: 'Gerade', light: 'Leicht tailliert', shaped: 'Tailliert',
     length: 'Länge', lengthHint: 'Gemessen ab dem Halspunkt der Schulter',
     sleeve: 'Ärmel', short: 'Kurz', elbow: 'Ellbogen', threeQuarter: '3/4', long: 'Lang', sleeveLength: 'Ärmellänge',
     neckGroup: 'Ausschnitt und Kragen', neckline: 'Ausschnitt', crew: 'Rundhals', scoop: 'Tief rund', v: 'V-Ausschnitt',

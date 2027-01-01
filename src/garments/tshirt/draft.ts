@@ -61,14 +61,13 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
   // ---- Key widths and levels. y = 0 is the neck point of the shoulder.
   const chestF = m.chest + (o.chestEase ?? m.chest * fit.chest)
   const ease = o.chestEase === null ? 0 : o.chestEase - m.chest * fit.chest
-  const hipF = Math.max(m.hip * (1 + fit.hip) + ease * 0.7, m.waist * (1 + fit.waist * 0.5))
-  const waistMin = m.waist * (1 + fit.waist) + ease * 0.7
+  const waistMin = m.waist * (1 + Math.min(fit.waist, Math.max(0.02, fit.chest))) + ease * 0.7
+  // Over a full belly the shirt hangs down almost straight instead of curving back in.
+  const hipF = Math.max(m.hip * (1 + fit.hip) + ease * 0.7, waistMin * 0.97)
   const waistY = NAPE + m.backLength
   const hipY = waistY + m.height * 0.118
   const hemY = Math.max(waistY - 60, hipY + (male ? 20 : 0) + fit.length + o.lengthAdj)
-  const waistStraight = Math.max(chestF, hipF)
   const waistFollow = Math.max(waistMin, Math.min(chestF, hipF) * 0.82)
-  const waistF = Math.max(waistMin, waistStraight + (waistFollow - waistStraight) * o.waistShape)
 
   // A fuller bust needs more of the width in front.
   const shift = clamp((m.chest - m.highBust) * 0.1, 0, 14)
@@ -86,6 +85,9 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
 
   // ---- Armhole and sleeve are solved together: the armhole drops until the sleeve fits round the arm.
   const scye = NAPE + m.highBust / 10 + (male ? 120 : 105) + (m.height - 1700) * 0.03
+  // A straight side seam runs directly from chest to hips; a shaped one bends in towards the waist.
+  const waistStraight = chestF + (hipF - chestF) * clamp((waistY - scye - fit.depth) / (hipY - scye - fit.depth), 0, 1)
+  const waistF = Math.max(waistMin, waistStraight + Math.min(0, waistFollow - waistStraight) * o.waistShape)
   const armWanted = m.upperArm * (1 + fit.arm)
   const armMin = m.upperArm * (1 + Math.max(0, fit.arm - 0.1))
   const half = (front: boolean) => chestF / 4 + (front ? shift : -shift)

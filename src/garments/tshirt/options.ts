@@ -34,7 +34,7 @@ export interface TshirtOptions {
 }
 
 export const DEFAULTS: TshirtOptions = {
-  fit: 'regular', chestEase: null, waistShape: 0.3, lengthAdj: 0,
+  fit: 'regular', chestEase: null, waistShape: 0.4, lengthAdj: 0,
   sleeve: 'short', sleeveAdj: 0,
   neckline: 'crew', neckDepthAdj: 0, neckWidthAdj: 0, bandWidth: 20, bandCloth: 'rib',
   hemDepth: 25, sa: 10, stretch: 30,
