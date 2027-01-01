@@ -44,7 +44,9 @@ it('binds hairstyles and facial features to both body meshes', () => {
 it('samples a draped summer dress on a projected bust', () => {
   const m = measurementsOf({ ...person, projection: 1 })
   const b = solveBody(d, m)
-  const draft = draftTshirt(m, { ...DEFAULTS, ...entryOf('Summer dress').preset })
+  const dress = entryOf('Summer dress')
+  if (dress.base !== 'tshirt') throw new Error('Expected a jersey dress')
+  const draft = draftTshirt(m, { ...DEFAULTS, ...dress.preset })
   const cloth = drape(drapeInput(draft), d, b)
   const fit = bustFit(cloth, b.levels.chest, m.chest)
   expect(fit).toBeTruthy()

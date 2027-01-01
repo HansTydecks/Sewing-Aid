@@ -1,17 +1,16 @@
+import type { Worn } from './useGarment'
 import { bustFit, fitCue } from '../drape/bust'
 import { cm, num, signed } from '../i18n'
 import { useText } from './controls'
-import type { Shirt } from './useShirt'
 
-export function BustFit({ shirt }: { shirt: Shirt }) {
-  const { fit, draft, m } = shirt
+export function BustFit({ fit, draft, m }: Pick<Worn, 'fit' | 'draft' | 'm'>) {
   const { lang, t } = useText(),
     de = lang === 'de'
-  if (m.figure !== 'female' || 'cups' in draft) return null
-  const ready = !fit.failed && !fit.busy && fit.shirt?.key && fit.shirt.draft === draft && fit.body
-  const result = ready && fit.shirt ? bustFit(fit.shirt.draped, ready.body.levels.chest, m.chest) : null
+  if (m.figure !== 'female' || draft.base !== 'tshirt' || 'cups' in draft) return null
+  const ready = !fit.failed && !fit.busy && fit.garment?.key && fit.garment.draft === draft && fit.body
+  const result = ready && fit.garment?.draped ? bustFit(fit.garment.draped, ready.body.levels.chest, m.chest) : null
   const ease = draft.finished.chest - m.chest
-  const waist = ready && fit.shirt ? bustFit(fit.shirt.draped, ready.body.levels.waist, m.waist) : null
+  const waist = ready && fit.garment?.draped ? bustFit(fit.garment.draped, ready.body.levels.waist, m.waist) : null
   const hints = de
     ? {
         local:

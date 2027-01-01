@@ -1,10 +1,10 @@
-import type { Dict, StepContext, StepText } from './en'
+import type { Dict, SkirtContext, StepContext, StepText } from './en'
 
 export const de: Dict = {
   app: 'Sewing-Aid',
   language: 'Sprache',
-  steps: { person: 'Person', shirt: 'Gestalten', pattern: 'Schnitt', sew: 'Nähen und drucken' },
-  next: { person: 'Weiter: auswählen und gestalten', shirt: 'Weiter: Schnitt ansehen', pattern: 'Weiter: nähen und drucken', sew: '' },
+  steps: { person: 'Person', design: 'Gestalten', pattern: 'Schnitt', sew: 'Nähen und drucken' },
+  next: { person: 'Weiter: auswählen und gestalten', design: 'Weiter: Schnitt ansehen', pattern: 'Weiter: nähen und drucken', sew: '' },
   cm: 'cm', mm: 'mm', close: 'Schließen', cancel: 'Abbrechen', reset: 'Zurücksetzen',
 
   people: {
@@ -28,7 +28,7 @@ export const de: Dict = {
   },
   measure: {
     height: 'Körpergröße', chest: 'Brustumfang', waist: 'Taillenumfang', hip: 'Hüftumfang', underbust: 'Unterbrustumfang', highBust: 'Oberbrustumfang', neck: 'Halsumfang', shoulder: 'Schulterbreite',
-    backLength: 'Rückenlänge', armLength: 'Armlänge', upperArm: 'Oberarmumfang', wrist: 'Handgelenk', head: 'Kopfumfang',
+    backLength: 'Rückenlänge', armLength: 'Armlänge', upperArm: 'Oberarmumfang', wrist: 'Handgelenk', head: 'Kopfumfang', hipDepth: 'Taille bis Hüfte',
   },
   how: {
     height: 'Ohne Schuhe, mit dem Rücken zur Wand, vom Boden bis zum Scheitel.',
@@ -44,6 +44,7 @@ export const de: Dict = {
     upperArm: 'Um die stärkste Stelle des Oberarms, der Arm ist locker.',
     wrist: 'Um das Handgelenk, über den Knochen.',
     head: 'Über die Stirn und die breiteste Stelle am Hinterkopf. Darüber muss der Halsausschnitt passen.',
+    hipDepth: 'An der Körperseite von der Taille bis zur stärksten Stelle der Hüfte. Wird für Röcke gebraucht. Die 3D-Figur behält ihre eigene Hüfthöhe.',
   },
 
   shirt: {
@@ -67,6 +68,19 @@ export const de: Dict = {
     colour: 'Oberstoff', trim: 'Bündchen, Kragen, Leiste', button: 'Knöpfe', sameColour: 'Wie der Oberstoff',
     makeGroup: 'Zugaben', hem: 'Saumzugabe', sa: 'Nahtzugabe',
     resetAll: (n) => `${n} zurücksetzen`,
+  },
+
+  skirt: {
+    shapeGroup: 'Form und Länge', shape: 'Form', straight: 'Gerade', aline: 'A-Linie', half: 'Halber Teller', circle: 'Ganzer Teller', square: 'Zipfel', tiers: 'Stufen',
+    fit: 'Sitz an der Hüfte', hipEase: 'Mehrweite an der Hüfte', hipEaseHint: 'Gegenüber dem Körper',
+    mini: 'Mini', knee: 'Knie', midi: 'Midi', ankle: 'Knöchel', lengthHint: 'Gemessen ab der Unterkante des Bunds', lengthHintBack: 'Gemessen in der hinteren Mitte, ab der Unterkante des Bunds',
+    flare: 'Saum weiter als die Hüfte um', taper: 'Bei Minuswerten wird der Saum enger',
+    shorter: 'Vorne kürzer um', tierCount: 'Anzahl der Stufen', fullness: 'Kräuselung', fullnessHint: 'So viel länger ist jeder Streifen als die Kante, an die er genäht wird',
+    ruffle: 'Volant am Saum', ruffleHint: 'Höhe des gekräuselten Streifens. 0 bedeutet ohne.', slit: 'Schlitz', slitHint: '0 bedeutet ohne',
+    waistGroup: 'Taille', closing: 'Verschluss', elastic: 'Gummibund', zip: 'Reißverschluss', buttons: 'Knöpfe vorne', bandHeight: 'Höhe des Bunds',
+    onlyElastic: 'Ein Stufenrock hat einen Gummibund.', onlyPanel: 'Eine Knopfleiste vorne braucht einen geraden oder A-Linien-Rock.',
+    bandButton: 'Einer davon sitzt auf dem Bund.',
+    cotton: 'Baumwolle', denim: 'Jeansstoff', viscose: 'Viskose', stretchHint: '10 cm abmessen und ziehen: Werden daraus 13 cm, sind das 30 %. Webware hat 0 bis 5 %.',
   },
 
   view: {
@@ -95,6 +109,13 @@ export const de: Dict = {
     headTight: (v) => `Der Kopf passt nicht durch: Der Ausschnitt dehnt sich auf ${v.opening} cm, der Kopf braucht ${v.head} cm. Mach den Ausschnitt weiter oder tiefer oder nimm eine Knopfleiste dazu.`,
     flareCapped: (v) => `Über die Seitennähte sind bei dieser Länge ${v.most} cm Mehrweite am Saum möglich. Für mehr bräuchte es eine größere Länge oder eingesetzte Bahnen.`,
     hemNarrow: (v) => `Der Saum ist bei dieser Länge eng zum Gehen. Gib etwa ${v.need} cm Saumweite dazu oder lass in der Seitennaht einen Schlitz offen.`,
+    hipTight: (v) => `Der Rock passt nicht über die Hüfte: Seine Oberkante dehnt sich auf ${v.opens} cm, die Hüfte braucht ${v.hip} cm. Nimm dehnbareren Stoff oder einen Reißverschluss.`,
+    tooWide: (v) => `Ein Teil ist breiter als dein Stoff (${v.width} cm). Mach den Rock höchstens ${v.max} cm lang oder wähle eine schmalere Form oder breiteren Stoff.`,
+    skirtNarrow: (v) => `Der Saum ist bei dieser Länge eng zum Gehen. Gib etwa ${v.need} cm Saumweite dazu oder einen Schlitz von ${v.slit} cm.`,
+    knitFirm: () => 'Dieser Stoff dehnt sich. Ein Gummibund reicht aus und ist einfacher zu nähen.',
+    frontTooShort: (v) => `Die Knöpfe reichen über den Saum hinaus. Mit diesem Abstand passen nur ${v.fits_n}, der Knopf am Bund ist mitgezählt.`,
+    buttonsFar: (v) => `Die Knöpfe sitzen ${v.gap} cm auseinander. Im Sitzen kann der Rock vorne aufklaffen; ein oder zwei Knöpfe mehr halten ihn zu.`,
+    bandNarrow: (v) => `Der Bund ist niedrig für diesen Knopf. Mach ihn mindestens ${v.min} cm hoch.`,
     needsStretch: (v) => `Diese Passform braucht Stoff, der sich mindestens ${v.need_n} % dehnt. Nimm dehnbareren Stoff oder eine weitere Passform.`,
     lowStretch: () => 'Dieser Stoff dehnt sich kaum. Dieser Schnitt ist für Maschenware wie Jersey gedacht.',
     fullBust: (v) => `Die Brust ist ${v.diff} cm stärker als die Oberbrust. Mit einem Brustabnäher würde es besser sitzen, den hat dieser Schnitt noch nicht. Ein dehnbarer Jersey hilft.`,
@@ -106,12 +127,12 @@ export const de: Dict = {
     size: { band: 'Unterbrustband', cupBase: 'Körbchenbasis', cupSeam: 'Körbchennaht', topEdge: 'Bundkante', rise: 'Schrittlänge', legOpening: 'Beinausschnitt', chest: 'Brust', waist: 'Taille', hip: 'Hüfte', length: 'Länge', sleeve: 'Ärmel', upperArm: 'Ärmelweite', cuff: 'Ärmelende', shoulder: 'Schulternaht', hemWidth: 'Saum, rundherum' },
     bodyCol: 'Körper', shirtCol: 'Fertig', allowanceOnly: 'Durchgezogene Linie: hier schneiden. Gestrichelte Linie: hier nähen.', sewOnly: 'Die Linien sind Nahtlinien. Gib beim Zuschneiden die Nahtzugabe dazu.',
   },
-  piece: { innerCup: 'Innenkörbchen', outerCup: 'Außenkörbchen', gusset: 'Zwickel', front: 'Vorderteil', back: 'Rückenteil', sleeve: 'Ärmel', neckband: 'Halsbündchen', collar: 'Kragen', placket: 'Blende der Knopfleiste', waistband: 'Saumbündchen', cuff: 'Ärmelbündchen', armband: 'Armlochbündchen' },
-  cloth: { lining: 'Baumwolljersey', main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline' },
+  piece: { innerCup: 'Innenkörbchen', outerCup: 'Außenkörbchen', gusset: 'Zwickel', front: 'Vorderteil', back: 'Rückenteil', sleeve: 'Ärmel', neckband: 'Halsbündchen', collar: 'Kragen', placket: 'Blende der Knopfleiste', waistband: 'Saumbündchen', cuff: 'Ärmelbündchen', armband: 'Armlochbündchen', band: 'Bund', ruffle: 'Volant', tier1: 'Stufe 1', tier2: 'Stufe 2', tier3: 'Stufe 3', tier4: 'Stufe 4' },
+  cloth: { lining: 'Baumwolljersey', main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline', wadding: 'Volumenvlies', contrast: 'Zweitstoff', inner: 'Futterstoff' },
   cut: (n, cloth, fold, pair) => `${n}× ${cloth}${fold ? ' im Stoffbruch' : ''}${pair ? ', gegengleich' : ''} zuschneiden`,
   sheet: {
-    fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', bound: '6 mm nur an Nähten', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',
-    edges: { shoulder: 'Schulter', armhole: 'Armloch', side: 'Seite', neckline: 'Halsausschnitt', capFront: 'Armloch vorne', capBack: 'Armloch hinten', underFront: 'Ärmelnaht', underBack: 'Ärmelnaht', neck: 'Halsausschnitt', placketSide: 'Knopfleiste', rib: 'Bündchen' },
+    fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', centreLine: 'Vordere Mitte', zipEnd: 'Ende Reißverschluss', bound: '6 mm nur an Nähten', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',
+    edges: { shoulder: 'Schulter', armhole: 'Armloch', side: 'Seite', neckline: 'Halsausschnitt', capFront: 'Armloch vorne', capBack: 'Armloch hinten', underFront: 'Ärmelnaht', underBack: 'Ärmelnaht', neck: 'Halsausschnitt', placketSide: 'Knopfleiste', rib: 'Bündchen', waist: 'Taille', centre: 'Mittelnaht', slit: 'Schlitz', low: 'Gekräuselter Streifen', top: 'Kräuseln' },
   },
 
   sew: {
@@ -129,6 +150,19 @@ export const de: Dict = {
     list: { no: 'Nr.', piece: 'Teil', cut: 'Zuschnitt' },
     layout: 'Beide Webkanten zur Mitte legen, rechte Seite innen, sodass links und rechts ein Stoffbruch entsteht. Die Teile wie gezeigt auflegen. Die Pfeile laufen parallel zur Webkante.',
     layoutOne: 'Den Stoff der Länge nach falten, rechte Seite innen. Vorder- und Rückenteil liegen untereinander am Stoffbruch, wie gezeigt. Die Pfeile laufen parallel zur Webkante.',
+    skirt: {
+      fabric: (len, w, cloth) => `${len} m ${cloth}, ${w} cm breit`,
+      cloth: { jersey: 'Jersey', sweat: 'Sweatstoff (French Terry oder angeraut)', cotton: 'Baumwolle (Popeline, Köper oder Leinenmischung)', denim: 'Jeansstoff', viscose: 'Viskose oder anderer fließender Webstoff' },
+      woven: 'Webware. Vor dem Zuschneiden waschen: 5 % Einlaufen sind eingerechnet.',
+      elastic: (w, l) => `Gummiband, ${w} breit, ${l} lang. Um die Taille legen und kürzen, bis es angenehm sitzt.`, zip: (l) => `Reißverschluss, ${l} lang, in der Farbe des Stoffs`,
+      interfacing: (n) => `Vlieseline für Webstoffe, ${n} cm`,
+      needle: { jersey: 'Jerseynadel 80', sweat: 'Jerseynadel 90', cotton: 'Universalnadel 80', denim: 'Jeansnadel 100', viscose: 'Feine Nadel 70' }, zipFoot: 'Reißverschlussfuß für die Maschine',
+      double: 'Beide Webkanten zur Mitte legen, rechte Seite innen, sodass links und rechts ein Stoffbruch entsteht. Die Teile wie gezeigt auflegen. Die Pfeile laufen parallel zur Webkante.',
+      single: 'Den Stoff der Länge nach falten, rechte Seite innen. Die Teile wie gezeigt auflegen. Die Pfeile laufen parallel zur Webkante.',
+      open: 'Den Stoff einlagig flach hinlegen, rechte Seite oben. Teile im Stoffbruch sind hier ganz gezeichnet: Das Papier an der Bruchkante umklappen. Gegengleiche Teile mit der bedruckten Seite nach unten auflegen.',
+      turned: 'Einige Teile liegen auf dem Kopf, um Stoff zu sparen. Hat der Stoff ein Muster oder einen Strich mit Richtung, alle Teile gleich herum auflegen und mehr Stoff kaufen.',
+      stitch: { sewing: 'Stich: Geradstich, 2,5 mm lang. Zuerst alle offenen Kanten mit Zickzack versäubern, sonst franst Webware aus.', overlocker: 'Stich: Alle offenen Kanten mit der Overlock versäubern, ohne etwas abzuschneiden. Danach mit Geradstich nähen, 2,5 mm lang.' },
+    },
     fold: 'Stoffbruch', lengthUsed: (v) => `${v} cm`,
     step: 'Schritt', stitch: { sewing: 'Stich: schmaler Zickzack, 0,5 mm breit und 2,5 mm lang. Er dehnt sich mit dem Stoff; ein Geradstich würde reißen.', overlocker: 'Stich: Vierfaden-Overlock, Differential etwa 1,3. Das Messer schneidet die Zugabe auf 7 mm zurück.' },
     legend: { right: 'rechte Seite', wrong: 'linke Seite', sew: 'nähen' },
@@ -160,6 +194,33 @@ export const de: Dict = {
     buttons: (c: StepContext): StepText => ({ title: 'Knopflöcher und Knöpfe', text: [
       `Auf der oberen Blende ${c.buttons} ${c.buttons === 1 ? 'senkrechtes Knopfloch' : 'senkrechte Knopflöcher'} anzeichnen, ${c.buttonhole} lang. Der erste Knopf sitzt ${c.firstButton} unter dem Ausschnitt${c.buttons > 1 ? `, dann alle ${c.buttonGap} einer` : ''}.`,
       'Zuerst ein Probeknopfloch auf einem Rest mit Vlieseline nähen.', 'Die Knopflöcher aufschneiden. Eine Stecknadel quer am Ende verhindert, dass du zu weit schneidest.', `Die Leiste schließen, durch die Löcher markieren und ${c.buttons === 1 ? 'den Knopf' : 'die Knöpfe'} (${c.buttonSize}) auf die untere Blende nähen.`] }),
+    skirtCut: (c: SkirtContext): StepText => ({ title: 'Den Stoff zuschneiden', text: ['Die Teile nach dem Zuschneideplan auflegen. Der Pfeil auf jedem Teil läuft parallel zur Webkante.', 'Die Teile beschweren oder in der Nahtzugabe feststecken und mit Rollschneider oder langer Schere schneiden.', `Jeden Passzeichen-Strich 3 mm tief einknipsen. Zwei Knipse bedeuten hinten, einer vorne.${c.darts ? ' Die Spitzen der Abnäher mit Kreide oder einer Nadel markieren.' : ''}`, `Nahtzugabe: ${c.sa}.${c.closing === 'zip' ? ` Hintere Mitte: ${c.centreSa}.` : ''} Saum: ${c.hem}.`] }),
+    skirtInterface: (c: SkirtContext): StepText => ({ title: 'Vlieseline aufbügeln', text: ['Vlieseline auf die linke Seite des Bunds bügeln.', ...(c.closing === 'buttons' ? [`Auf die linke Seite beider Vorderteile einen ${c.facing} breiten Streifen Vlieseline bügeln, direkt neben den Umbruch zur offenen Kante hin. Er trägt die Knöpfe.`] : []), 'Den Bund der Länge nach links auf links falten und bügeln. Wieder aufklappen.'], tip: 'Das Bügeleisen aufdrücken und abheben. Die Teile auskühlen lassen, bevor du sie bewegst.' }),
+    darts: (): StepText => ({ title: 'Die Abnäher nähen', text: ['Jeden Abnäher rechts auf rechts falten, sodass seine beiden Linien aufeinanderliegen, und stecken.', 'Von der Taille zur Spitze nähen. Die letzten drei Stiche laufen auf der Bruchkante. Dort nicht verriegeln, sondern die Fäden von Hand verknoten.', 'Die Abnäher zur Mitte bügeln.'] }),
+    centreSeams: (c: SkirtContext): StepText => ({ title: 'Die Mittelnähte schließen', text: ['Dein Stoff ist für diese Teile am Stück nicht breit genug, deshalb haben Vorder- und Rückenteil eine Naht in der Mitte.', `Die beiden Hälften rechts auf rechts legen und mit ${c.sa} Nahtzugabe nähen. Die Naht auseinanderbügeln.`] }),
+    zipSeam: (c: SkirtContext): StepText => ({ title: 'Die hintere Mitte schließen', text: ['Beide Rückenteile rechts auf rechts legen.', `Die hintere Mitte vom Passzeichen ${c.slitAt === 'back' ? 'bis zum oberen Ende des Schlitzes' : 'bis zum Saum'} nähen, ${c.centreSa} Nahtzugabe. Am Passzeichen verriegeln. Darüber bleibt die Naht für den Reißverschluss offen.`, `Die Naht auseinanderbügeln. Auch oberhalb des Passzeichens${c.slitAt === 'back' ? ' und am Schlitz' : ''} die Zugaben an der Nahtlinie nach links umbügeln.`] }),
+    skirtSides: (c: SkirtContext): StepText => ({ title: 'Die Seiten schließen', text: ['Vorder- und Rückenteil rechts auf rechts legen. Taille, Passzeichen und Saum treffen aufeinander.', `Beide Seitennähte mit ${c.sa} Nahtzugabe nähen.${c.slitAt === 'side' ? ` Für die Schlitze ${c.slit} über dem Saum aufhören.` : ''}`, 'Die Nähte auseinanderbügeln und den Rock anprobieren. Jetzt ist der richtige Moment, um die Seiten enger zu machen.'] }),
+    frontEdge: (c: SkirtContext): StepText => ({ title: 'Die Vorderkanten umlegen', text: ['Die lange offene Kante jedes Vorderteils 1 cm einschlagen und festnähen.', `Die Vorderkante am Umbruch nach links falten und bügeln. Hinter den Knöpfen liegen jetzt zwei Lagen, ${c.facing} breit.`, 'Den umgelegten Teil an der Taille feststecken.'] }),
+    tierRings: (c: SkirtContext): StepText => ({ title: 'Die Stufen nähen und kräuseln', text: ['Die Streifen jeder Stufe rechts auf rechts zum Ring nähen. Die Nähte auseinanderbügeln.', 'An der Oberkante jeder Stufe außer der ersten zwei Reihen mit dem längsten Stich nähen, 4 und 8 mm neben der Kante. Die Fadenenden lang lassen.', `An beiden Kanten die Viertel markieren. An den Unterfäden ziehen, bis Stufe 2 so lang ist wie die Unterkante von Stufe 1${c.tiers > 2 ? ', und so weiter nach unten' : ''}.`] }),
+    tierJoin: (c: SkirtContext): StepText => ({ title: 'Die Stufen verbinden', text: ['Jede Stufe rechts auf rechts an die darüber stecken, Viertel auf Viertel. Die Fältchen gleichmäßig verteilen.', `Mit ${c.sa} Nahtzugabe nähen, die gekräuselte Seite liegt oben. Die Kräuselfäden herausziehen.`, 'Die Nahtzugabe nach oben bügeln. Die Kräusel nicht flach bügeln.'] }),
+    bandElastic: (c: SkirtContext): StepText => ({ title: 'Den Bund annähen', text: ['Die kurzen Enden des Bunds rechts auf rechts zum Ring nähen. Auf einer Hälfte die Naht zwischen Umbruch und Nahtzugabe offen lassen: Hier kommt später das Gummiband hinein.', `Den Ring der Länge nach links auf links falten, sodass er ${c.band} hoch ist plus Nahtzugabe, und bügeln. Die Öffnung liegt innen.`, 'Auf die rechte Seite des Rocks stecken, die offenen Kanten liegen aufeinander: Naht auf hintere Mitte, Passzeichen auf die Seitennähte.', `Alle Lagen mit ${c.sa} Nahtzugabe nähen. Den Bund nach oben und die Zugabe nach unten bügeln.`] }),
+    elastic: (c: SkirtContext): StepText => ({ title: 'Das Gummiband einziehen', text: [`Das Gummiband auf ${c.elastic} zuschneiden. Um die Taille probieren: Es soll halten, ohne einzuschneiden.`, 'An ein Ende eine Sicherheitsnadel stecken und das Gummiband durch den Bund schieben. Es darf sich nicht verdrehen.', 'Die Enden 1,5 cm übereinanderlegen und mit Zickzack hin und her zusammennähen. Die Öffnung von Hand schließen.', 'Die Weite gleichmäßig verteilen. An den Seitennähten durch Bund und Gummiband nähen, damit es sich nicht dreht.'] }),
+    bandZip: (c: SkirtContext): StepText => ({ title: 'Den Bund annähen', text: [`Eine lange Kante des Bunds ${c.sa} nach links umbügeln.`, 'Die andere lange Kante rechts auf rechts an den Rock stecken: Mitte auf vordere Mitte, Passzeichen auf die Seitennähte. Beide Enden schließen mit der hinteren Mitte ab.', `Mit ${c.sa} Nahtzugabe nähen. Bund und Zugabe nach oben bügeln.`] }),
+    zip: (c: SkirtContext): StepText => ({ title: 'Den Reißverschluss einnähen', text: [`Den geschlossenen Reißverschluss (${c.zip}) hinten unter die Öffnung legen. Das obere Ende sitzt knapp unter dem Umbruch des Bunds, das untere am Passzeichen.`, 'So stecken, dass beide Bügelkanten über der Mitte der Zähnchen zusammentreffen.', 'Den Reißverschlussfuß einsetzen. Von rechts 7 mm neben der Kante auf einer Seite hinunter, unten quer und auf der anderen Seite hinauf nähen.', 'Den Bund am Umbruch nach innen falten. Die Enden neben dem Reißverschluss einschlagen, die gebügelte Kante über die Naht legen und von Hand oder von rechts in der Naht festnähen.'], tip: 'Kurz vor dem Schieber die Nadel im Stoff lassen und den Reißverschluss halb öffnen.' }),
+    bandButtons: (c: SkirtContext): StepText => ({ title: 'Den Bund annähen', text: [`Eine lange Kante des Bunds ${c.sa} nach links umbügeln.`, 'Die andere lange Kante rechts auf rechts an den Rock stecken: Mitte auf hintere Mitte, Passzeichen auf die Seitennähte. Die Nahtzugabe steht an beiden Vorderkanten über.', `Mit ${c.sa} Nahtzugabe nähen.`, 'Den Bund an beiden Enden rechts auf rechts falten und bündig mit der Vorderkante quer schließen. Die Ecken zurückschneiden, wenden und bügeln.', 'Innen die gebügelte Kante über die Naht legen und rundherum absteppen.'] }),
+    ruffleSew: (c: SkirtContext): StepText => ({ title: 'Den Volant kräuseln und annähen', text: ['Die Streifen rechts auf rechts zum Ring nähen und die Nähte auseinanderbügeln.', 'An der Oberkante zwei Reihen mit dem längsten Stich nähen, 4 und 8 mm neben der Kante. An Volant und Rock die Viertel markieren.', 'An den Unterfäden ziehen, bis der Volant so lang ist wie die Unterkante des Rocks. Rechts auf rechts stecken, Viertel auf Viertel, und die Fältchen verteilen.', `Mit ${c.sa} Nahtzugabe nähen, die gekräuselte Seite liegt oben. Die Zugabe nach oben bügeln.`] }),
+    slit: (c: SkirtContext): StepText => ({ title: c.slitAt === 'back' ? 'Den Schlitz verarbeiten' : 'Die Schlitze verarbeiten', text: ['Die Zugaben neben dem Schlitz nach links bügeln.', `1 cm neben der Kante festnähen: auf einer Seite hinauf, oberhalb des Schlitzes quer und auf der anderen Seite hinunter. Der Schlitz ist ${c.slit} lang.`, 'Am oberen Ende verriegeln. Dort zieht es beim Gehen am stärksten.'] }),
+    skirtHem: (c: SkirtContext): StepText => ({ title: 'Den Rock säumen', text: [
+      ...(c.round ? ['Den Rock zuerst einen Tag aushängen lassen. Manche Stellen liegen im schrägen Fadenlauf und werden länger. Danach den Saum vom Boden aus messen und begradigen.'] : []),
+      ...(c.closing === 'buttons' ? ['Die umgelegten Vorderkanten aufklappen.'] : []),
+      c.round && !c.knit ? `Insgesamt ${c.hem} umschlagen: die offene Kante zuerst bis zur Hälfte, dann noch einmal. Bügeln und stecken.` : `${c.hem} nach innen umschlagen, bügeln und stecken.`,
+      c.knit ? 'Von rechts mit der Zwillingsnadel oder mit schmalem Zickzack nähen. Der Saum muss sich dehnen.' : 'Knapp neben der inneren Kante nähen oder den Saum von Hand unsichtbar annähen.',
+      ...(c.closing === 'buttons' ? ['Die Vorderkanten zurückklappen und am Saum festnähen.'] : []),
+    ], tip: c.round ? 'An einem runden Saum ist etwas zu viel Stoff. Mit einem langen Stich neben der Kante einhalten oder Schrägband nehmen.' : undefined }),
+    skirtButtons: (c: SkirtContext): StepText => ({ title: 'Knopflöcher und Knöpfe', text: [
+      `${c.top === 'left' ? 'Links liegt über rechts' : 'Rechts liegt über links'}, von der Trägerin oder dem Träger aus gesehen. Der obere Teil bekommt die Knopflöcher: eines quer auf dem Bund${c.buttons > 1 ? `, ${c.buttons - 1} senkrecht auf der vorderen Mitte` : ''}. Sie sind ${c.buttonhole} lang.`,
+      ...(c.buttons > 1 ? [`Das erste unter dem Bund sitzt ${c.firstButton} von der Naht entfernt${c.buttons > 2 ? `, dann alle ${c.buttonGap} eines` : ''}.`] : []),
+      'Zuerst ein Probeknopfloch auf einem Rest mit Vlieseline nähen. Dann die Knopflöcher aufschneiden; eine Stecknadel quer am Ende verhindert, dass du zu weit schneidest.', `Den Rock vorne schließen, durch die Löcher markieren und ${c.buttons === 1 ? 'den Knopf' : 'die Knöpfe'} (${c.buttonSize}) auf die andere Seite nähen.`] }),
     finish: (): StepText => ({ title: 'Fertig', text: ['Das ganze Kleidungsstück bügeln, die Fäden abschneiden und anziehen.', 'Notiere, was du ändern würdest, zum Beispiel „2 cm länger“. Trag es hier ein, dann ist es im nächsten Schnitt schon drin.'] }),
   },
 

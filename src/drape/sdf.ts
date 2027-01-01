@@ -13,10 +13,10 @@ export class BodyField {
     this.data = new Float32Array(this.nx * this.ny * this.nz).fill(1e3)
   }
 
-  static build(pos: Float32Array, tris: Uint16Array, vertices: number, yMin: number, cell = 0.009): BodyField {
+  static build(pos: Float32Array, tris: Uint16Array, vertices: number, yMin: number, cell = 0.009, yMax = Infinity, skip?: Uint8Array): BodyField {
     let x1 = 0, y1 = 0, z0 = 0, z1 = 0
     for (let i = 0; i < vertices; i++) {
-      if (pos[i * 3 + 1] < yMin) continue
+      if (pos[i * 3 + 1] < yMin || pos[i * 3 + 1] > yMax || skip?.[i]) continue
       x1 = Math.max(x1, Math.abs(pos[i * 3])); y1 = Math.max(y1, pos[i * 3 + 1])
       z0 = Math.min(z0, pos[i * 3 + 2]); z1 = Math.max(z1, pos[i * 3 + 2])
     }

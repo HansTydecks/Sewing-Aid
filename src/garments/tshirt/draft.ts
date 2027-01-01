@@ -1,6 +1,7 @@
 import type { Measurements } from '../../body/measurements'
 import { add, bezier, bisect, clamp, join, length, lerp, mul, pt, sub, unit, type Pt } from '../../pattern/geom'
 import { unfold, type Edge, type Mark, type Piece } from '../../pattern/piece'
+import { sideCurve } from '../curves'
 import type { Check, Draft, Seam } from '../types'
 import { normalise, type Fit, type TshirtOptions } from './options'
 
@@ -17,6 +18,7 @@ const NAPE = 22
 const DOWN = { thigh: 0.47, knee: 0.59, calf: 0.73, ankle: 0.82 }
 
 export interface TshirtDraft extends Draft {
+  base: 'tshirt'
   options: TshirtOptions
   /** Finished surfaces for the 3D fitting: whole panels without allowances, in the same coordinates as the pattern. */
   shell: Record<string, Edge[]>
@@ -30,17 +32,6 @@ export interface TshirtDraft extends Draft {
 }
 
 const line = (name: string, a: Pt, b: Pt, sa: number, hem = false): Edge => ({ name, pts: [a, b], sa, hem })
-
-/** Smooth side seam through (y, x) knots without overshooting between them. */
-function sideCurve(knots: Pt[]): Pt[] {
-  const n = knots.length
-  const d = knots.slice(1).map((k, i) => (k.x - knots[i].x) / (k.y - knots[i].y))
-  const m = knots.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])))
-  return join(...knots.slice(1).map((b, i) => {
-    const a = knots[i], h = (b.y - a.y) / 3
-    return bezier(a, pt(a.x + m[i] * h, a.y + h), pt(b.x - m[i + 1] * h, b.y - h), b, 16)
-  }))
-}
 
 const capCurve = (w: number, h: number, front: boolean): Pt[] =>
   bezier(pt(0, 0), pt(w * (front ? 0.46 : 0.52), 0), pt(w * (front ? 0.44 : 0.52), h), pt(w, h), 40)
@@ -437,5 +428,5 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
   }
   // Numbered without gaps, so that nobody looks for a piece that is not there.
   pieces.forEach((p, i) => { p.no = i + 1 })
-  return { pieces, checks, finished, options: o, shell, seams, buttons, buttonhole, neckSeam, collarShell, shoulderY: sub(shoulder, neckP).y }
+  return { base: 'tshirt', pieces, checks, finished, options: o, shell, seams, buttons, buttonhole, neckSeam, collarShell, shoulderY: sub(shoulder, neckP).y }
 }

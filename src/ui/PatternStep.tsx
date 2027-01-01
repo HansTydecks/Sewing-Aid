@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { sheets } from '../draw/layout'
 import { drawPiece } from '../draw/piece'
 import { toSvg } from '../draw/prims'
-import type { PieceId } from '../pattern/piece'
+import { pieceName, type PieceId } from '../pattern/piece'
 import { cm } from '../i18n'
 import { useText } from './controls'
-import { Checks } from './ShirtStep'
-import type { Shirt } from './useShirt'
+import { Checks } from './design'
+import type { Worn } from './useGarment'
 
 export type Focus = PieceId | 'all'
 export const today = (lang: string) => new Date().toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB')
 
-export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }: { shirt: Shirt; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
-  const { t, lang } = useText(), P = t.pattern, { draft, m } = shirt, f = draft.finished
+export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }: { worn: Worn; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
+  const { t, lang } = useText(), P = t.pattern, { draft, m } = worn, f = draft.finished
   const body: Record<string, number> = { chest: m.chest, waist: m.waist, hip: m.hip, upperArm: m.upperArm }
   if ('cups' in draft) Object.assign(body, { band: draft.options.under, topEdge: draft.options.top })
   return (
@@ -22,13 +22,13 @@ export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }
       <div className="field">
         <div className="pieces">
           <button type="button" className="chip" aria-pressed={focus === 'all'} onClick={() => setFocus('all')}>{P.all}</button>
-          {draft.pieces.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={focus === p.id} onClick={() => setFocus(p.id)}>{p.no} {t.piece[p.id]}</button>)}
+          {draft.pieces.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={focus === p.id} onClick={() => setFocus(p.id)}>{p.no} {pieceName(p, t.piece, lang)}</button>)}
         </div>
       </div>
       <label className="check"><input type="checkbox" checked={allowance} onChange={(e) => setAllowance(e.target.checked)} /><span>{P.allowance}</span></label>
       <p className="hint">{allowance ? P.allowanceOnly : P.sewOnly}</p>
       {'cups' in draft && <p className="note">{lang === 'de' ? '6 mm nur an Nähten. Keine Zugabe an Einfassungen, Trägerspitzen und Stoffbruch.' : 'Use 6 mm at joins only. Leave bound edges, strap tips and folds without allowance.'}</p>}
-      <Checks shirt={shirt} />
+      <Checks draft={draft} />
       <table className="sizes">
         <caption>{P.sizes} ({t.cm})</caption>
         <thead><tr><td /><th scope="col">{P.bodyCol}</th><th scope="col">{P.shirtCol}</th></tr></thead>
@@ -41,8 +41,8 @@ export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }
 }
 
 const PAD = 50
-export function PatternSheet({ shirt, focus, setFocus, allowance }: { shirt: Shirt; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean }) {
-  const { t, lang } = useText(), { draft, person } = shirt
+export function PatternSheet({ worn, focus, setFocus, allowance }: { worn: Worn; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean }) {
+  const { t, lang } = useText(), { draft, person } = worn
   const [wide, setWide] = useState(() => matchMedia('(min-width: 900px)').matches)
   useEffect(() => { const q = matchMedia('(min-width: 900px)'), f = () => setWide(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f) }, [])
   const view = useMemo(() => {
@@ -54,7 +54,7 @@ export function PatternSheet({ shirt, focus, setFocus, allowance }: { shirt: Shi
   }, [draft, focus, allowance, t, lang, person.name, wide])
   return (
     <section className="mat" aria-label={t.pattern.title}>
-      <svg viewBox={`${-PAD} ${-PAD} ${view.w} ${view.h}`} role="img" aria-label={draft.pieces.map((p) => t.piece[p.id]).join(', ')}>
+      <svg viewBox={`${-PAD} ${-PAD} ${view.w} ${view.h}`} role="img" aria-label={draft.pieces.map((p) => pieceName(p, t.piece, lang)).join(', ')}>
         <defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" className="gridline" /></pattern></defs>
         <rect x={-4000} y={-4000} width={9000} height={9000} fill="url(#grid)" />
         {view.placed.map((p) => <g key={p.id} className="piece" onClick={() => setFocus(focus === 'all' ? p.id as PieceId : 'all')} dangerouslySetInnerHTML={{ __html: toSvg(p.prims, undefined, 'Figtree Variable, Helvetica, sans-serif') }} />)}

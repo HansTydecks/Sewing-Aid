@@ -1,56 +1,33 @@
+import type { Worn } from './useGarment'
 import { BustFit } from './BustFit'
-import { useState } from 'react'
+import type { Measurements } from '../body/measurements'
 import { useApp } from '../app/store'
-import { entryOf } from '../garments/catalogue'
-import { checkText } from '../i18n'
+import type { LingerieDraft } from '../garments/lingerie/draft'
+import type { TshirtDraft } from '../garments/tshirt'
+import { Choice, Group, Length, useText } from './controls'
+import { ButtonSettings, Checks, Colours, Frame, Picker } from './design'
 import { LingeriePanel } from './Lingerie'
-import { Catalogue } from './Catalogue'
-import { Choice, Colour, Group, Length, useText } from './controls'
-import type { Shirt } from './useShirt'
 
 const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-export function Checks({ shirt }: { shirt: Shirt }) {
-  const { t, lang } = useText(), { checks } = shirt.draft
-  return (
-    <div className="checks" role="status">
-      {checks.length ? checks.map((c) => <p key={c.id} className={c.level}>{checkText(t, lang, c)}</p>) : 'cups' in shirt.draft ? null : <p className="ok">{t.checks.ok}</p>}
-    </div>
-  )
+export function ShirtStep({ draft, m, fit }: { fit: Worn['fit']; draft: TshirtDraft | LingerieDraft; m: Measurements }) {
+  return 'cups' in draft ? <><Picker draft={draft} /><LingeriePanel d={draft} /><Checks draft={draft} /></> : <Shirt fit={fit} draft={draft} m={m} />
 }
 
-export function ShirtStep({ shirt }: { shirt: Shirt }) {
-  const { t, lang } = useText(), S = t.shirt, { setShirt, set } = useApp.getState(), look = useApp((s) => s.look), { draft, m } = shirt, f = draft.finished
-  const [list, setList] = useState(false)
-  const picker = <>
-    <h1>{S.title}</h1>
-    <button type="button" className="garment" onClick={() => setList(true)}><span>{entryOf(draft.options.garment)[lang]}</span><em>{S.all}</em></button>
-    {list && <Catalogue onClose={() => setList(false)} />}
-  </>
-  if ('cups' in draft) return <>
-    {picker}
-    <LingeriePanel d={draft} />
-    <Checks shirt={shirt} />
-  </>
-  const o = draft.options
+function Shirt({ draft, m, fit }: { fit: Worn['fit']; draft: TshirtDraft; m: Measurements }) {
+  const { t, lang } = useText(), S = t.shirt, { setShirt } = useApp.getState(), o = draft.options, f = draft.finished
   // Lengths are shown as they end up on the shirt; the option behind them is the change from the standard.
   const shift = (key: 'lengthAdj' | 'sleeveAdj' | 'flare' | 'neckDepthAdj' | 'neckWidthAdj', now: number, lo: number, hi: number, k = 1) => ({
     value: now, min: now + (lo - o[key]) * k, max: now + (hi - o[key]) * k, onChange: (v: number) => setShirt({ [key]: clampTo(o[key] + (v - now) / k, lo, hi) }),
   })
-  const entry = entryOf(o.garment), name = entry[lang], bare = o.sleeve === 'none', standing = o.neckline === 'high' || o.neckline === 'roll'
+  const bare = o.sleeve === 'none', standing = o.neckline === 'high' || o.neckline === 'roll'
   const edges = [{ id: 'hem', name: S.turned }, { id: 'rib', name: S.ribbed }] as const
-  const sameTrim = look.trim === look.fabric
-  const autoGap = draft.buttons.length > 1 ? draft.buttons[1] - draft.buttons[0] : 40
   return (
-    <>
-      {picker}
-      <button type="button" className="link" onClick={() => setShirt({ garment: 'Bra' })}>{lang === 'de' ? 'Unterwäsche und Dessous' : 'Underwear and lingerie'}</button>
-      <Checks shirt={shirt} />
-
+    <Frame draft={draft} more={<button type="button" className="link" onClick={() => setShirt({ garment: 'Bra' })}>{lang === 'de' ? 'Unterwäsche und Dessous' : 'Underwear and lingerie'}</button>}>
       <Group title={S.fitGroup} open>
         <Choice label={S.fit} value={o.fit} onChange={(fit) => setShirt({ fit, chestEase: null })} options={[{ id: 'close', name: S.close }, { id: 'regular', name: S.regular }, { id: 'loose', name: S.loose }]} />
         <Length label={S.ease} hint={S.easeHint} plus value={f.chest - m.chest} min={-60} max={400} step={10} onChange={(chestEase) => setShirt({ chestEase })} />
-        <BustFit shirt={shirt} />
+        <BustFit fit={fit} m={m} draft={draft} />
         <Choice label={S.waistShape} value={o.waistShape < 0.2 ? 'straight' : o.waistShape < 0.7 ? 'light' : 'shaped'} onChange={(v) => setShirt({ waistShape: { straight: 0, light: 0.4, shaped: 1 }[v] })} options={[{ id: 'straight', name: S.straight }, { id: 'light', name: S.light }, { id: 'shaped', name: S.shaped }]} />
         <Choice label={S.lengthTo} value={o.lengthTo} onChange={(lengthTo) => setShirt({ lengthTo, lengthAdj: 0 })} options={[{ id: 'crop', name: S.crop }, { id: 'hip', name: S.hip }, { id: 'thigh', name: S.thigh }, { id: 'knee', name: S.knee }, { id: 'calf', name: S.calf }, { id: 'ankle', name: S.ankle }]} />
         <Length label={S.length} hint={S.lengthHint} step={10} {...shift('lengthAdj', f.length, -200, 400)} />
@@ -99,26 +76,17 @@ export function ShirtStep({ shirt }: { shirt: Shirt }) {
         {!o.placket && o.neckline === 'v' && <p className="hint">{S.vNeeds}</p>}
         {standing && <p className="hint">{S.standNeeds}</p>}
         {o.placket && (
-          <>
-            <div className="pair">
-              <Length label={S.buttonCount} unit="" step={1} value={o.buttonCount} min={1} max={8} onChange={(v) => setShirt({ buttonCount: Math.round(v) })} />
-              <Length label={S.buttonSize} unit="mm" step={0.5} value={o.buttonSize} min={7} max={30} onChange={(buttonSize) => setShirt({ buttonSize })} />
-              <Length label={S.placketLength} step={10} value={o.placketLength} min={50} max={400} onChange={(placketLength) => setShirt({ placketLength })} />
-              <Length label={S.placketWidth} step={1} value={o.placketWidth} min={18} max={60} onChange={(placketWidth) => setShirt({ placketWidth })} />
-            </div>
-            {o.buttonCount > 1 && <Choice label={S.buttonGap} value={o.buttonGap === null ? 'auto' : 'manual'} onChange={(v) => setShirt({ buttonGap: v === 'auto' ? null : Math.round(autoGap) })} options={[{ id: 'auto', name: S.auto }, { id: 'manual', name: S.manual }]} />}
-            {o.buttonCount > 1 && o.buttonGap !== null && <Length label={S.buttonGap} value={o.buttonGap} min={15} max={200} onChange={(buttonGap) => setShirt({ buttonGap })} />}
-            <Choice label={S.overlap} value={o.overlap} onChange={(overlap) => setShirt({ overlap })} options={[{ id: 'left', name: S.left }, { id: 'right', name: S.right }]} />
-          </>
+          <ButtonSettings o={o} buttons={draft.buttons} max={8} set={setShirt}>
+            <Length label={S.placketLength} step={10} value={o.placketLength} min={50} max={400} onChange={(placketLength) => setShirt({ placketLength })} />
+            <Length label={S.placketWidth} step={1} value={o.placketWidth} min={18} max={60} onChange={(placketWidth) => setShirt({ placketWidth })} />
+          </ButtonSettings>
         )}
       </Group>
 
       <Group title={S.fabricGroup} open>
         <Choice label={S.cloth} value={o.cloth} onChange={(cloth) => setShirt({ cloth })} options={[{ id: 'jersey', name: S.jersey }, { id: 'sweat', name: S.sweat }]} />
         <Length label={S.stretch} hint={S.stretchHint} unit="%" value={o.stretch} min={5} max={100} onChange={(stretch) => setShirt({ stretch })} />
-        <Colour label={S.colour} value={look.fabric} onChange={(c) => set({ look: { ...look, fabric: c, trim: sameTrim ? c : look.trim } })} />
-        <Colour label={S.trim} value={look.trim} onChange={(c) => set({ look: { ...look, trim: c } })} same={{ name: S.sameColour, on: sameTrim, set: () => set({ look: { ...look, trim: look.fabric } }) }} />
-        {o.placket && <Colour label={S.button} value={look.button} onChange={(c) => set({ look: { ...look, button: c } })} presets={['#f4efe3', '#1d2430', '#7b4b2a', '#b9bec1', '#e9544a', '#2f5fa8']} />}
+        <Colours trim buttons={o.placket} />
       </Group>
 
       <Group title={S.makeGroup}>
@@ -127,7 +95,6 @@ export function ShirtStep({ shirt }: { shirt: Shirt }) {
           <Length label={S.sa} step={1} value={o.sa} min={5} max={20} onChange={(sa) => setShirt({ sa })} />
         </div>
       </Group>
-      <button type="button" className="link" onClick={() => setShirt(entry.preset!)}>{S.resetAll(name)}</button>
-    </>
+    </Frame>
   )
 }

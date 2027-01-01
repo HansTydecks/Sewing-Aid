@@ -1,5 +1,5 @@
 import type { Edge } from '../pattern/piece'
-import { lerp, type Pt } from '../pattern/geom'
+import { dist, lerp, type Pt } from '../pattern/geom'
 import type { Seam } from '../garments/types'
 import { landmark, type BodyData } from '../body/mesh'
 import type { Body } from '../body/solve'
@@ -7,6 +7,8 @@ import { perimeter, trunkLoop } from '../body/tape'
 import { Cloth, type Fabric } from './cloth'
 import { withCollar } from './collar'
 import { standUp, withRoll } from './roll'
+import { legHalf, placeLegs } from './legs'
+import { lowerBody, placeSkirt, type SkirtPlace } from './skirt'
 import { locate, meshPanels, type PanelMesh } from './mesh'
 import { BodyField, vertexNormals } from './sdf'
 
@@ -28,6 +30,22 @@ export interface DrapeInput {
   /** The neckband stands up round the neck: firm enough not to collapse. */
   stand: boolean
   collar: { edges: Edge[]; height: number } | null
+  /** Hangs from the waist instead of the shoulders. */
+  skirt?: SkirtPlace
+  /** Two trouser legs; from is how far their upper edge (without the band) lies below the waist. */
+  legs?: { from: number }
+  /** How far below the waist the waistband sits. */
+  lowered?: number
+  /** Upper edges that are sewn to a garment draped before: line from the middle to the side, in metres. */
+  pins?: Record<string, number[][]>
+  /** Some edges are gathered onto shorter ones. */
+  gathered?: boolean
+  /** How far the sleeve seam hangs over the shoulder point. */
+  sleeveDrop?: number
+  /** Distance kept from the skin, for clothes worn over others. */
+  thick?: number
+  /** Largest number of vertices: big garments get a slightly coarser mesh. */
+  most?: number
 }
 
 /** A draped garment ready to draw. One vertex per panel vertex, so each panel keeps its own pattern coordinates. */
@@ -47,6 +65,8 @@ export interface Draped {
   stats: { vertices: number; steps: number; speed: number }
   /** Index of the sewn vertex behind each panel vertex: equal numbers are stitched together. */
   sewn: Uint32Array
+  /** The unseen form (mm) that a child's garment was fitted on. */
+  form?: Float32Array
 }
 
 interface Welded { map: Uint32Array; count: number; tris: Uint32Array; rest: Float32Array; soft: Float32Array; hem: Uint8Array }
@@ -68,7 +88,7 @@ function seamPairs(panels: PanelMesh[], seams: Seam[]) {
   return pairs
 }
 
-function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft, hemDepth, stand }: DrapeInput): Welded {
+function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft, hemDepth, stand, skirt }: DrapeInput): Welded {
   const off = offsets(panels), total = panels.reduce((s, p) => s + p.points.length, 0)
   const parent = Uint32Array.from({ length: total }, (_, i) => i)
   const find = (i: number) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
@@ -80,11 +100,14 @@ function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft
     // The turned-up hem is two layers: heavier, and it resists curling.
     const h = Object.entries(p.edges).filter(([k]) => k.startsWith('hem')).flatMap(([, v]) => v.map((q) => p.points[q].y))
     const from = h.length ? Math.min(...h) - hemDepth : Infinity
+    // On a skirt the hem is often curved, so there its distance counts instead of its height.
+    const rim = skirt ? Object.entries(p.edges).filter(([k]) => k.startsWith('hem')).flatMap(([, v]) => v.map((q) => p.points[q])) : []
+    const near = (q: Pt) => rim.some((v) => Math.abs(v.x - q.x) < hemDepth && dist(v, q) < hemDepth)
     p.tris.forEach((t) => {
-    hem.push(stand && p.name === 'neckband' ? 1 : (p.points[t[0]].y + p.points[t[1]].y + p.points[t[2]].y) / 3 > from ? 1 : 0)
+    hem.push(skirt ? +t.every((v) => near(p.points[v])) : stand && p.name === 'neckband' ? 1 : (p.points[t[0]].y + p.points[t[1]].y + p.points[t[2]].y) / 3 > from ? 1 : 0)
     tris.push(...t.map((v) => map[off[i] + v]))
     for (const v of t) rest.push(p.points[v].x / 1000, p.points[v].y / 1000)
-    soft.push(stand && p.name === 'neckband' ? 1 : isBand(p.name) ? bandSoft : 1)
+    soft.push(stand && p.name === 'neckband' ? 1 : isBand(p.name) || p.name === 'band' ? bandSoft : 1)
     })
   })
   return { map, count: ids.size, tris: Uint32Array.from(tris), rest: Float32Array.from(rest), soft: Float32Array.from(soft), hem: Uint8Array.from(hem) }
@@ -117,10 +140,10 @@ function place(panels: PanelMesh[], pairs: { a: number; b: number }[], input: Dr
 
   panels.forEach((p, pi) => {
     const o = off[pi]
-    if (p.name === 'front' || p.name === 'back') {
-      const s = p.name === 'front' ? 1 : -1
-      const sideAt = halfWidth(p, 'sideR')
-      const sh = p.points[p.edges.shoulderR[p.edges.shoulderR.length - 1]], np = p.points[p.edges.shoulderR[0]]
+    if (/^(front|back)[RL]?$/.test(p.name)) {
+      const s = p.name.startsWith('front') ? 1 : -1, K = p.name.endsWith('L') ? 'L' : 'R'
+      const sideAt = halfWidth(p, 'side' + K)
+      const seam = p.edges['shoulder' + K].map((v) => ({ x: Math.abs(p.points[v].x), y: p.points[v].y })).sort((a, b) => a.x - b.x), sh = seam[seam.length - 1], np = seam[0]
       const slope = (sh.y - np.y) / (sh.x - np.x)
       p.points.forEach((q, i) => {
         const x = q.x / 1000, y = hps - q.y / 1000, r = tube(y)
@@ -150,7 +173,7 @@ function place(panels: PanelMesh[], pairs: { a: number; b: number }[], input: Dr
         // The tube tapers with the sleeve. Otherwise the narrow cuff would start as a gutter and its seam be pulled through the wrist.
         const taper = Math.min(1, Math.max(0, (q.y - deep) / 80))
         const half = (q.x * sx > 0 ? halves.front : halves.back)(q.y)
-        const th = ((q.x * sx) / 1000 / R) * (1 - taper) + ((q.x * sx) / half) * 3.05 * taper, t = q.y / 1000 - 0.012
+        const th = ((q.x * sx) / 1000 / R) * (1 - taper) + ((q.x * sx) / half) * 3.05 * taper, t = q.y / 1000 - 0.012 + (input.sleeveDrop ?? 0) / 1000
         // Follow the arm round the elbow with a soft bend.
         const bend = Math.min(1, Math.max(0, (t - len[0]) / soft + 0.5)), ax = dirs[0].map((v, c) => v + (dirs[1][c] - v) * bend)
         const al = Math.hypot(ax[0], ax[1], ax[2]); for (let c = 0; c < 3; c++) ax[c] /= al
@@ -220,17 +243,47 @@ export const QUALITY: Quality = { coarse: 24, fine: 12 }
 
 export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: Draped) => void, quality = QUALITY): Draped {
   const metres = Float32Array.from(body.positions, (v) => v / 1000)
-  const longest = Math.max(...Object.entries(input.shell).filter(([k]) => k === 'front' || k === 'back').flatMap(([, e]) => e.flatMap((x) => x.pts.map((p) => p.y))))
-  const field = BodyField.build(metres, d.triangles, d.vertices, Math.max(0, Math.min(body.levels.hip / 1000 - 0.32, (body.levels.nape + input.nape - longest) / 1000 - 0.12)))
-  const fabric: Fabric = { weight: input.weight, stiffness: 100 * (30 / Math.max(8, input.stretch)), bend: BEND * input.body }
+  const longest = Math.max(...Object.entries(input.shell).filter(([k]) => /^(front|back)[RL]?$/.test(k)).flatMap(([, e]) => e.flatMap((x) => x.pts.map((p) => p.y))))
+  const low = input.skirt ?? input.legs, pinned = Object.values(input.pins ?? {}).flat(), level = pinned.length ? pinned.reduce((s, q) => s + q[1], 0) / pinned.length : (body.levels.waist - (input.lowered ?? 0)) / 1000
+  const field = low ? lowerBody(d, body, Math.max(0.03, level - lowest(input) - 0.1), level + 0.14) : BodyField.build(metres, d.triangles, d.vertices, Math.max(0, Math.min(body.levels.hip / 1000 - 0.32, (body.levels.nape + input.nape - longest) / 1000 - 0.12)))
+  const fabric: Fabric = { weight: input.weight, // A light cloth that hangs from the shoulders would tremble if it were as firm as its thread; a little softer it comes to rest.
+    stiffness: input.skirt?.loose ? 340 * input.weight : Math.min(!low && input.most ? 560 * input.weight : Infinity, 100 * (30 / Math.max(8, input.stretch))), bend: BEND * input.body }
 
   // ---- Sew with a coarse mesh
   const A = meshPanels(input.shell, input.seams, quality.coarse), pa = seamPairs(A, input.seams)
   const loose = weld(A, [], input)
-  const sew = new Cloth(place(A, pa, input, d, body, field), loose.tris, loose.rest, fabric, loose.soft, loose.hem)
+  const sew = new Cloth(input.skirt ? placeSkirt(A, input.skirt, body, field, level) : input.legs ? placeLegs(A, input.legs.from / 1000, level, field) : place(A, pa, input, d, body, field), loose.tris, loose.rest, fabric, loose.soft, loose.hem)
+  // A waistband stays at the waist while everything else moves.
+  const held = (panels: PanelMesh[], map: Uint32Array) => {
+    const i = low ? panels.findIndex((p) => p.name === 'band') : -1
+    return i < 0 ? [] : panels[i].points.map((q, v) => ({ v: map[offsets(panels)[i] + v], y: level - q.y / 1000 }))
+  }
+  /** Fastens the upper edge to the garment it is sewn to, and keeps trouser legs on their own side. */
+  const fasten = (c: Cloth, panels: PanelMesh[], map: Uint32Array) => {
+    const off = offsets(panels)
+    panels.forEach((p, i) => Object.entries(p.edges).forEach(([k, v]) => {
+      const to = input.pins?.[p.name + '.' + k]
+      if (!to) return
+      const ids = Math.abs(p.points[v[0]].x) <= Math.abs(p.points[v[v.length - 1]].x) ? v : [...v].reverse(), run = [0], far = [0]
+      for (let n = 1; n < ids.length; n++) run.push(run[n - 1] + dist(p.points[ids[n]], p.points[ids[n - 1]]))
+      for (let n = 1; n < to.length; n++) far.push(far[n - 1] + Math.hypot(...[0, 1, 2].map((q) => to[n][q] - to[n - 1][q])))
+      ids.forEach((id, n) => {
+        const at = (run[n] / run[run.length - 1]) * far[far.length - 1], j = Math.max(1, far.findIndex((f) => f >= at - 1e-9)), t = (at - far[j - 1]) / (far[j] - far[j - 1] || 1), m = map[off[i] + id]
+        for (let q = 0; q < 3; q++) c.pos[m * 3 + q] = to[j - 1][q] + (to[j][q] - to[j - 1][q]) * t
+        c.w[m] = 0
+      })
+    }))
+    if (input.legs) c.half = legHalf(panels, map, c.n)
+    if (input.thick) c.thickness = input.thick
+  }
+  sew.hold = held(A, loose.map)
+  fasten(sew, A, loose.map)
   sew.seams = pa
   const start = Float32Array.from(pa, ({ a, b }) => Math.hypot(...[0, 1, 2].map((k) => sew.pos[a * 3 + k] - sew.pos[b * 3 + k])))
   sew.damping = 12; sew.gravity = 1; sew.friction = 0.02
+  // However firm a cloth is against pulling, it gives way at once when it is pushed together.
+  const push = low ? Math.min(0.05, 4 / fabric.stiffness) : sew.push
+  sew.push = push
   let steps = 0
   const closing = 160
   for (let i = 0; i < closing + 60; i++) {
@@ -239,27 +292,39 @@ export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: 
     sew.step(1 / 400, field, 0.9); steps++
   }
   const wa = weld(A, pa, input)
-  const rough = new Cloth(merge(sew.pos, wa), wa.tris, wa.rest, fabric, wa.soft, wa.hem)
+  const rough = new Cloth(merge(sew.pos, wa), wa.tris, wa.rest, fabric, wa.soft, wa.hem, !!input.skirt || !!input.gathered)
+  rough.push = push
+  rough.hold = held(A, wa.map)
+  fasten(rough, A, wa.map)
   // The cloth is light and hangs slowly: with full gravity the solver would let it sag several percent, which real jersey does not.
   rough.damping = 4; rough.gravity = HANG
   for (let i = 0; i < 260; i++) { rough.step(1 / 400, field); steps++ }
   onStage?.(finish(A, wa, rough, field, steps))
 
   // ---- Carry the shape over to a fine mesh and let it settle
-  const B = meshPanels(input.shell, input.seams, quality.fine), pb = seamPairs(B, input.seams), wb = weld(B, pb, input)
+  // A wide skirt is a lot of cloth: its mesh is a little coarser, so that it does not take much longer.
+  const cloth = A.reduce((s, p) => s + p.tris.reduce((q, [a, b, c]) => q + Math.abs((p.points[b].x - p.points[a].x) * (p.points[c].y - p.points[a].y) - (p.points[c].x - p.points[a].x) * (p.points[b].y - p.points[a].y)) / 2, 0), 0)
+  const B = meshPanels(input.shell, input.seams, input.skirt || input.most ? Math.max(quality.fine, Math.sqrt(cloth / 0.866 / (input.most ?? 14000))) : quality.fine), pb = seamPairs(B, input.seams), wb = weld(B, pb, input)
   const off = offsets(A), spread = new Float32Array(B.reduce((s, p) => s + p.points.length, 0) * 3)
   let o = 0
   B.forEach((p, i) => locate(A[i], p.points).forEach(({ tri, w }) => {
     for (let k = 0; k < 3; k++) spread[o * 3 + k] = tri.reduce((s, v, c) => s + w[c] * rough.pos[wa.map[off[i] + v] * 3 + k], 0)
     o++
   }))
-  const fine = new Cloth(merge(spread, wb), wb.tris, wb.rest, fabric, wb.soft, wb.hem)
+  const fine = new Cloth(merge(spread, wb), wb.tris, wb.rest, fabric, wb.soft, wb.hem, !!input.skirt || !!input.gathered)
+  fine.push = push
+  fine.hold = held(B, wb.map)
+  fasten(fine, B, wb.map)
   fine.damping = 6; fine.gravity = HANG
-  for (let i = 0; i < 420; i++) { if (i === 250) fine.damping = 14; fine.step(1 / 600, field); steps++ }
+  const settle = input.skirt ? 560 : 420
+  for (let i = 0; i < settle; i++) { if (i === 250) fine.damping = 14; if (i === settle - 90 && (input.skirt || input.most)) fine.damping = 40; fine.step(1 / 600, field); steps++ }
   const shirt = finish(B, wb, fine, field, steps)
   if (input.stand) standUp(shirt, field)
   return input.collar ? withCollar(shirt, input.collar, field) : input.roll ? withRoll(shirt, input.roll) : shirt
 }
+
+/** How far a skirt reaches below the waist, in metres. */
+const lowest = (i: DrapeInput) => i.legs ? (i.legs.from + Math.max(...Object.entries(i.shell).filter(([k]) => k.startsWith('leg')).flatMap(([, e]) => e.flatMap((x) => x.pts.map((p) => p.y))))) / 1000 : Math.max(...Object.entries(i.skirt!.wrap).flatMap(([k, w]) => i.shell[k].flatMap((e) => e.pts.map((p) => (w.kind === 'round' ? Math.hypot(p.x, p.y) - w.r : w.from + p.y))))) / 1000
 
 function merge(pos: Float32Array, w: Welded): Float32Array {
   const out = new Float32Array(w.count * 3), n = new Uint16Array(w.count)

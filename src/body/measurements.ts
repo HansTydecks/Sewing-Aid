@@ -1,7 +1,7 @@
 /** All lengths in millimetres. */
 export type Figure = 'female' | 'male'
 export const REQUIRED = ['height', 'chest', 'waist', 'hip'] as const
-export const OPTIONAL = ['highBust', 'underbust', 'neck', 'shoulder', 'backLength', 'armLength', 'upperArm', 'wrist', 'head'] as const
+export const OPTIONAL = ['highBust', 'underbust', 'neck', 'shoulder', 'backLength', 'armLength', 'upperArm', 'wrist', 'head', 'hipDepth'] as const
 export type Required_ = (typeof REQUIRED)[number]
 export type Optional_ = (typeof OPTIONAL)[number]
 export type MeasureKey = Required_ | Optional_
@@ -31,7 +31,7 @@ export interface Person extends Shape {
 export const LIMITS: Record<MeasureKey, [number, number]> = {
   height: [1400, 2150], chest: [700, 1600], waist: [520, 1600], hip: [700, 1700],
   underbust: [520, 1600], highBust: [680, 1500], neck: [280, 560], shoulder: [320, 580], backLength: [330, 560],
-  armLength: [480, 780], upperArm: [200, 560], wrist: [125, 240], head: [500, 650],
+  armLength: [480, 780], upperArm: [200, 560], wrist: [125, 240], head: [500, 650], hipDepth: [130, 300],
 }
 
 const round = (v: number) => Math.round(v / 5) * 5
@@ -50,6 +50,7 @@ export function estimate(figure: Figure, r: Record<Required_, number>, highBust?
     upperArm: round(f ? c * 0.28 + 32 : c * 0.3 + 20),
     wrist: round(f ? c * 0.05 + 115 : c * 0.05 + 125),
     head: round(f ? h * 0.05 + 476 : h * 0.05 + 485),
+    hipDepth: round(h * 0.118),
   }
 }
 

@@ -4,10 +4,10 @@ import { cm } from '../i18n'
 import { Choice, Colour, Length, useText } from './controls'
 import { tones as TONES,hairColours } from './appearance'
 
-import type { Shirt } from './useShirt'
+import type { Worn } from './useGarment'
 
-export function PersonStep({ shirt, tape, setTape }: { shirt: Shirt; tape: MeasureKey | null; setTape: (k: MeasureKey) => void }) {
-  const { t, lang } = useText(), { setPerson } = useApp.getState(), { person, fit, m } = shirt
+export function PersonStep({ worn, tape, setTape }: { worn: Worn; tape: MeasureKey | null; setTape: (k: MeasureKey) => void }) {
+  const { t, lang } = useText(), { setPerson } = useApp.getState(), { person, fit, m } = worn
   const guess = estimate(person.figure, person.required, person.measured.highBust)
   const de=lang==='de', female=person.figure==='female'
   const field = (k: MeasureKey) => {

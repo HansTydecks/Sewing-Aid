@@ -4,7 +4,7 @@ import { limb, limbLoop, trunk, trunkLoop, type Vec } from './tape'
 
 type Levels = Record<'chest' | 'underbust' | 'waist' | 'hip' | 'shoulderL' | 'shoulderR' | 'nape', number>
 /** The body measured the way a person would measure it. underbust only steers the bust shape. */
-export type Taped = Record<Exclude<MeasureKey, 'highBust' | 'head'>, number> & { underbust: number }
+export type Taped = Record<Exclude<MeasureKey, 'highBust' | 'head' | 'hipDepth'>, number> & { underbust: number }
 
 export interface Body {
   positions: Float32Array
@@ -117,6 +117,7 @@ export function tapeLine(d: BodyData, figure: Figure, b: Body, key: MeasureKey):
       return { points: Array.from({ length: 25 }, (_, i) => { const t = i / 24, q = mid(a, c, t), k = Math.sin(Math.PI * t); return [q[0], q[1] + (n[1] - q[1]) * k * 0.55, q[2] + (n[2] - q[2] - 4) * k ** 0.5] as Vec }), closed: false }
     }
     case 'backLength': return { points: Array.from({ length: 25 }, (_, i) => back(0, b.levels.nape + ((b.levels.waist - b.levels.nape) * i) / 24)), closed: false }
+    case 'hipDepth': return { points: [b.levels.waist, b.levels.hip].flatMap((y, i, a) => i ? Array.from({ length: 13 }, (_, k) => { const v = a[0] + ((y - a[0]) * k) / 12; return [Math.max(...trunkLoop(p, T, v).map((q) => q[0])) + 3, v, 0] as Vec }) : []), closed: false }
     case 'armLength': {
       const out = (q: Vec, r: number): Vec => [q[0] + r, q[1] + r * 0.9, q[2]]
       return { points: [at(L.shoulderL), out(mid(S, E, 0.5), 42), out(E, 38), out(mid(E, W, 0.5), 32), out(W, 24)], closed: false }

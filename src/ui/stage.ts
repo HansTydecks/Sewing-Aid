@@ -8,10 +8,11 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 export class Stage {
   readonly scene = new THREE.Scene()
   readonly renderer: THREE.WebGLRenderer
-  readonly camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30)
+  readonly camera = new THREE.PerspectiveCamera(28, 1, 0.04, 30)
   readonly controls: OrbitControls
   readonly garment = new THREE.Group()
   readonly appearance = new Appearance(()=>this.draw())
+  private figure = new THREE.Group()
   private lower = false
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>
   private queued = false
@@ -45,11 +46,12 @@ export class Stage {
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(0.62, 72), new THREE.MeshStandardMaterial({ roughness: 1 }))
     this.floor.rotation.x = -Math.PI / 2
     this.floor.receiveShadow = true
-    this.scene.add(this.floor, this.garment, this.appearance.group)
+    this.figure.add(this.appearance.group)
+    this.scene.add(this.floor, this.garment, this.figure)
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enablePan = false
-    this.controls.minDistance = 0.9; this.controls.maxDistance = 6.5
+    this.controls.minDistance = 0.3; this.controls.maxDistance = 6.5
     this.controls.maxPolarAngle = Math.PI * 0.56
     this.controls.addEventListener('change', () => this.draw())
     this.renderer.domElement.style.touchAction = 'pan-y'
@@ -59,23 +61,36 @@ export class Stage {
     this.resize()
   }
 
-  frame(height:number, lower:boolean) {
+  setFigure(height:number, lower:boolean) {
     this.floor.material.color.set('#1d7161')
     this.height=height/1000
     this.lower=lower
   }
 
   private zoomed = true
-  private targetY() { return this.height * (this.zoomed ? (this.lower ? .51 : .73) : .5) }
+  /** Whether the closer view shows the lower half of the body, for skirts. */
+  low = false
+  private box: THREE.Box3 | null = null
+  /** Frames this part of the scene in the closer view instead of half the figure. Tells whether that changes the picture. */
+  frame(box: THREE.Box3 | null) {
+    const near = (a: THREE.Box3 | null, b: THREE.Box3 | null) => (a && b ? a.min.distanceTo(b.min) + a.max.distanceTo(b.max) < 0.06 : a === b)
+    if (near(box, this.box)) return false
+    this.box = box
+    return true
+  }
+  private targetY() { return this.height * (this.zoomed ? (this.low ? 0.36 : this.lower ? .51 : .73) : 0.5) }
 
-  /** Turns the camera to a named view; zoomed frames the upper body. */
+  /** Turns the camera to a named view; zoomed frames the half of the body that the garment covers. */
   look(view: 'front' | 'side' | 'back', animate = true, zoomed = this.zoomed) {
     this.zoomed = zoomed
     const angle = { front: 0.32, side: Math.PI / 2, back: Math.PI - 0.25 }[view]
-    const target = new THREE.Vector3(0, this.targetY(), 0)
+    const close = zoomed ? this.box : null, target = new THREE.Vector3(0, this.targetY(), 0)
+    if (close) { close.getCenter(target); if (close.min.x < 0) target.x = 0 }
     // On low screens the buttons cover a good part of the picture, so step back to keep the figure clear of them.
     const clear = 1 - 150 / Math.max(300, this.host.clientHeight || 800)
-    const r = Math.max(zoomed ? 2.35 : 4.35, (zoomed ? 0.84 : 1.8) / clear / 0.5) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
+    // Small things are shown large, but with some of the figure round them.
+    const tall = close ? Math.max(0.3, (close.max.y - close.min.y) * 1.22) : 0, wide = close ? Math.max(close.max.x - close.min.x, close.max.z - close.min.z) * 1.15 : 0
+    const r = close ? Math.max(tall / clear, wide / this.camera.aspect) / 2 / Math.tan((14 * Math.PI) / 180) + wide * 0.35 : Math.max(zoomed ? 2.35 : 4.35, (zoomed ? 0.84 : 1.8) / clear / 0.5) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
     const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls?.target ?? target))
     const to = new THREE.Spherical(r, 1.48, angle)
     const apply = (t: number) => {
@@ -108,7 +123,8 @@ export class Stage {
     this.draw()
   }
 
-
+  /** Hides the figure for garments that are shown on their own, and the floor for things that do not stand on it. */
+  showBody(on: boolean, floor = true) { this.figure.visible = on; this.floor.visible = floor; this.draw() }
 
   dispose() {
     cancelAnimationFrame(this.anim)

@@ -42,6 +42,7 @@ export function readAdjustments(raw?: Adjustments): Adjustments {
 }
 
 export interface LingerieDraft extends Draft {
+  base: 'lingerie'
   options: Settings & { garment: Style }
   cups: boolean
   bindingLengths: number[]
@@ -73,7 +74,7 @@ export function draftLingerie(m: Measurements, garment: Style, edits: Partial<Se
   }
   for (const k of Object.keys(limits) as Field[]) defaults[k] = clamp(edits[k] ?? defaults[k], limits[k][0], limits[k][1])
   const o = { ...defaults, garment }
-  const d: LingerieDraft = { options: o, cups, pieces: [], checks: [], finished: {}, bindingLengths: [] }
+  const d: LingerieDraft = { base: 'lingerie', options: o, cups, pieces: [], checks: [], finished: {}, bindingLengths: [] }
   const error = (id: string) => d.checks.push({ id, level: 'error' })
   const bind = (mm: number) => mm * (1 - o.binding / 100)
   if (cups) {

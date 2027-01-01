@@ -1,9 +1,10 @@
 import { readAdjustments } from '../garments/lingerie/draft'
 import { create } from 'zustand'
 import { hairstyles, LIMITS, OPTIONAL, REQUIRED, type Figure, type Person } from '../body/measurements'
-import { DEFAULTS, type TshirtOptions } from '../garments/tshirt'
+import { BASES, type Base, type Options } from '../garments'
+import { isReady, type Entry } from '../garments/catalogue'
 
-export const STEPS = ['person', 'shirt', 'pattern', 'sew'] as const
+export const STEPS = ['person', 'design', 'pattern', 'sew'] as const
 export type Step = (typeof STEPS)[number]
 export type Lang = 'en' | 'de'
 export type Machine = 'sewing' | 'overlocker'
@@ -13,7 +14,11 @@ export interface Look { fabric: string; trim: string; button: string }
 export interface Saved {
   people: Person[]
   current: string
-  shirt: TshirtOptions
+  /** The base pattern in use. The settings of the others are kept. */
+  base: Base
+  shirt: Options['tshirt']
+  skirt: Options['skirt']
+  kit: Options['kit']
   look: Look
   lang: Lang
   machine: Machine
@@ -24,7 +29,11 @@ interface State extends Saved {
   step: Step
   storageWorks: boolean
   set: (p: Partial<Saved & { step: Step }>) => void
-  setShirt: (p: Partial<TshirtOptions>) => void
+  setShirt: (p: Partial<Options['tshirt']>) => void
+  setSkirt: (p: Partial<Options['skirt']>) => void
+  setKit: (p: Partial<Options['kit']>) => void
+  /** Starts a garment from the catalogue with its own settings. */
+  choose: (e: Entry) => void
   setPerson: (p: Partial<Person>) => void
   addPerson: (p: Person) => void
   removePerson: (id: string) => void
@@ -63,15 +72,14 @@ export function readPeople(x: unknown): Person[] {
 }
 
 /** Keeps saved options of the right type only, so older saves still load. */
-function readOptions(x: unknown): TshirtOptions {
-  const o = (x ?? {}) as Record<string, unknown>, out = { ...DEFAULTS } as Record<string, unknown>
-  const nullable = ['chestEase', 'buttonGap']
-  const choices: Record<string, string[]> = { fit: ['close', 'regular', 'loose'], sleeve: ['none', 'short', 'elbow', 'threeQuarter', 'long'], neckline: ['crew', 'scoop', 'v', 'high', 'roll'], cloth: ['jersey', 'sweat'], lengthTo: ['crop', 'hip', 'thigh', 'knee', 'calf', 'ankle'], hemStyle: ['hem', 'rib'], cuffStyle: ['hem', 'rib'], bandCloth: ['rib', 'self'], overlap: ['left', 'right'] }
-  for (const k in DEFAULTS) {
-    const v = o[k]
-    if (nullable.includes(k) ? v === null || Number.isFinite(v) : typeof v === typeof out[k] && (typeof v !== 'number' || Number.isFinite(v)) && (!choices[k] || choices[k].includes(v as string))) out[k] = v
+function readOptions<B extends Base>(base: B, x: unknown): Options[B] {
+  const { defaults, choices, nullable } = BASES[base], o = (x ?? {}) as Record<string, unknown>, out = { ...defaults } as Record<string, unknown>
+  for (const k in defaults) {
+    const v = o[k], words = choices[k] as readonly unknown[] | undefined
+    if ((nullable as readonly string[]).includes(k) ? v === null || Number.isFinite(v) : typeof v === typeof out[k] && (typeof v !== 'number' || Number.isFinite(v)) && (!words || words.includes(v))) out[k] = v
   }
-  return out as unknown as TshirtOptions
+  if (!isReady(out.garment as string, base)) out.garment = defaults.garment
+  return out as unknown as Options[B]
 }
 
 const pick = <T extends string>(v: unknown, of: readonly T[], or: T): T => (of.includes(v as T) ? (v as T) : or)
@@ -88,7 +96,7 @@ function load(): { saved: Saved; works: boolean } {
     works,
     saved: {
       people, lang, current: people.some((p) => p.id === raw.current) ? raw.current! : people[0].id,
-      shirt: readOptions(raw.shirt),
+      base: pick<Base>(raw.base, ['tshirt', 'skirt', 'kit'], 'tshirt'), shirt: readOptions('tshirt', raw.shirt), skirt: readOptions('skirt', raw.skirt), kit: readOptions('kit', raw.kit),
       look: { fabric: colour(raw.look?.fabric, '#e9544a'), trim: colour(raw.look?.trim, '#e9544a'), button: colour(raw.look?.button, '#f4efe3') },
       machine: pick<Machine>(raw.machine, ['sewing', 'overlocker'], 'sewing'),
       paper: pick<Paper>(raw.paper, ['a4', 'letter'], 'a4'),
@@ -104,6 +112,9 @@ export const useApp = create<State>((set) => ({
   storageWorks: first.works,
   set: (p) => set(p),
   setShirt: (p) => set((s) => ({ shirt: { ...s.shirt, ...p } })),
+  setSkirt: (p) => set((s) => ({ skirt: { ...s.skirt, ...p } })),
+  setKit: (p) => set((s) => ({ kit: { ...s.kit, ...p } })),
+  choose: (e) => set((s) => e.base === 'kit' ? { base: 'kit', kit: { ...BASES.kit.defaults, ...e.preset } } : e.base === 'skirt' ? { base: 'skirt', skirt: { ...s.skirt, ...e.preset } } : e.base === 'tshirt' ? { base: 'tshirt', shirt: { ...s.shirt, ...e.preset } } : s),
   setPerson: (p) => set((s) => ({ people: s.people.map((q) => (q.id === s.current ? { ...q, ...p } : q)) })),
   addPerson: (p) => set((s) => ({ people: [...s.people, p], current: p.id })),
   removePerson: (id) => set((s) => {
@@ -116,8 +127,8 @@ let timer = 0
 useApp.subscribe((s) => {
   clearTimeout(timer)
   timer = window.setTimeout(() => {
-    const { people, current, shirt, look, lang, machine, paper, fabricWidth } = s
-    try { localStorage.setItem(KEY, JSON.stringify({ people, current, shirt, look, lang, machine, paper, fabricWidth })) }
+    const { people, current, base, shirt, skirt, kit, look, lang, machine, paper, fabricWidth } = s
+    try { localStorage.setItem(KEY, JSON.stringify({ people, current, base, shirt, skirt, kit, look, lang, machine, paper, fabricWidth })) }
     catch { if (s.storageWorks) useApp.setState({ storageWorks: false }) }
   }, 200)
 })

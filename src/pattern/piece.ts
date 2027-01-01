@@ -10,14 +10,18 @@ export interface Edge {
   hem?: boolean
 }
 
-export interface Notch { edge: string; at: number; double?: boolean }
+export interface Notch { edge: string; at: number; double?: boolean; /** Written beside it. */ note?: 'zip' }
 export type Mark =
   | { kind: 'button'; at: Pt; d: number }
   | { kind: 'buttonhole'; at: Pt; len: number; vertical: boolean }
+  /** Two lines that are sewn together, down to the tip. */
+  | { kind: 'dart'; a: Pt; tip: Pt; b: Pt }
   | { kind: 'line'; from: Pt; to: Pt; label?: string }
 
-export type PieceId = 'innerCup' | 'outerCup' | 'gusset' | 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband'
-export type Cloth = 'lining' | 'main' | 'rib' | 'interfacing'
+/** Known names have a translation in the dictionaries; pieces of the construction kit bring their own. */
+export type KnownPiece = 'innerCup' | 'outerCup' | 'gusset' | 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband' | 'band' | 'ruffle' | 'tier1' | 'tier2' | 'tier3' | 'tier4'
+export type PieceId = KnownPiece | (string & {})
+export type Cloth = 'lining' | 'main' | 'rib' | 'interfacing' | 'wadding' | 'contrast' | 'inner'
 
 export interface Piece {
   id: PieceId
@@ -31,7 +35,13 @@ export interface Piece {
   notches: Notch[]
   marks: Mark[]
   labelAt: Pt
+  /** Its upper edge is gathered onto a shorter one. */
+  gathered?: boolean
+  /** English and German name, where the dictionaries have none. */
+  name?: readonly [string, string]
 }
+
+export const pieceName = (p: Pick<Piece, 'id' | 'name'>, known: Record<KnownPiece, string>, lang: 'en' | 'de'): string => p.name?.[lang === 'de' ? 1 : 0] ?? known[p.id as KnownPiece] ?? p.id
 
 export const edge = (p: Piece, name: string): Edge => {
   const e = p.edges.find((x) => x.name === name)
@@ -115,12 +125,12 @@ function dedupe(pts: Pt[]): Pt[] {
 }
 
 /** Position and outward direction of each notch on the stitching line. */
-export function notchMarks(p: Piece): { at: Pt; out: Pt; sa: number; double: boolean }[] {
+export function notchMarks(p: Piece): { at: Pt; out: Pt; sa: number; double: boolean; note?: 'zip' }[] {
   const sign = area(outline(p)) > 0 ? 1 : -1
   return p.notches.map((n) => {
     const e = edge(p, n.edge)
     const { p: at, t } = along(e.pts, n.at)
-    return { at, out: pt(t.y * sign, -t.x * sign), sa: e.sa, double: !!n.double }
+    return { at, out: pt(t.y * sign, -t.x * sign), sa: e.sa, double: !!n.double, note: n.note }
   })
 }
 

@@ -8,22 +8,24 @@ import { People } from './People'
 import { PersonStep } from './PersonStep'
 import { Guide, SewPanel } from './SewStep'
 import { ShirtStep } from './ShirtStep'
-import { useShirt } from './useShirt'
+import { KitStep } from './KitStep'
+import { SkirtStep } from './SkirtStep'
+import { useGarment } from './useGarment'
 
 export function App() {
-  const { t, lang } = useText(), step = useApp((s) => s.step), { set } = useApp.getState(), shirt = useShirt()
+  const { t, lang } = useText(), step = useApp((s) => s.step), { set } = useApp.getState(), worn = useGarment()
   const [people, setPeople] = useState(false), [tape, setTape] = useState<MeasureKey | null>(null), [focus, setFocus] = useState<Focus>('all'), [allowance, setAllowance] = useState(true)
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => { document.documentElement.lang = lang }, [lang])
   const go = (s: Step) => { set({ step: s }); panel.current?.scrollTo(0, 0); window.scrollTo(0, 0) }
   // On a phone the drawing sits above the buttons: bring it back into view.
   const show = (f: Focus) => { setFocus(f); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
-  const next = STEPS[STEPS.indexOf(step) + 1], is3d = step === 'person' || step === 'shirt'
+  const next = STEPS[STEPS.indexOf(step) + 1], is3d = step === 'person' || step === 'design'
   return (
     <div className="app" data-step={step}>
       <header className="bar">
         <span className="brand">{t.app}</span>
-        <button type="button" className="who" aria-haspopup="dialog" aria-label={`${t.people.switch}: ${shirt.person.name || t.people.unnamed}`} onClick={() => setPeople(true)}>{shirt.person.name || t.people.unnamed}</button>
+        <button type="button" className="who" aria-haspopup="dialog" aria-label={`${t.people.switch}: ${worn.person.name || t.people.unnamed}`} onClick={() => setPeople(true)}>{worn.person.name || t.people.unnamed}</button>
         <nav aria-label={t.app}>
           {STEPS.map((s, i) => <button key={s} type="button" aria-current={s === step ? 'step' : undefined} onClick={() => go(s)}><i>{i + 1}</i>{t.steps[s]}</button>)}
         </nav>
@@ -32,15 +34,15 @@ export function App() {
       {people && <People onClose={() => setPeople(false)} />}
       <main>
         <div className="view">
-          <div className="keep" hidden={!is3d}><FittingRoom shirt={shirt} tape={tape} /></div>
-          {step === 'pattern' && <PatternSheet shirt={shirt} focus={focus} setFocus={show} allowance={allowance} />}
-          {step === 'sew' && <Guide shirt={shirt} />}
+          <div className="keep" hidden={!is3d}><FittingRoom worn={worn} tape={tape} /></div>
+          {step === 'pattern' && <PatternSheet worn={worn} focus={focus} setFocus={show} allowance={allowance} />}
+          {step === 'sew' && <Guide worn={worn} />}
         </div>
         <div className="panel" ref={panel}>
-          {step === 'person' && <PersonStep shirt={shirt} tape={tape} setTape={setTape} />}
-          {step === 'shirt' && <ShirtStep shirt={shirt} />}
-          {step === 'pattern' && <PatternPanel {...{ shirt, focus, setFocus: show, allowance, setAllowance }} />}
-          {step === 'sew' && <SewPanel shirt={shirt} allowance={allowance} />}
+          {step === 'person' && <PersonStep worn={worn} tape={tape} setTape={setTape} />}
+          {step === 'design' && (worn.draft.base === 'kit' ? <KitStep draft={worn.draft} /> : worn.draft.base === 'skirt' ? <SkirtStep draft={worn.draft} m={worn.m} /> : <ShirtStep fit={worn.fit} draft={worn.draft} m={worn.m} />)}
+          {step === 'pattern' && <PatternPanel {...{ worn, focus, setFocus: show, allowance, setAllowance }} />}
+          {step === 'sew' && <SewPanel worn={worn} allowance={allowance} />}
           {next && <div className="next"><button type="button" className="main" onClick={() => go(next)}>{t.next[step]}</button></div>}
         </div>
       </main>

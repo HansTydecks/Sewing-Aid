@@ -4,7 +4,7 @@ import type { Picture, Prim } from '../../draw/prims'
 import { cm, type Dict } from '../../i18n'
 import { pt, type Pt } from '../../pattern/geom'
 import { edge } from '../../pattern/piece'
-import type { Guide } from '../tshirt/guide'
+import type { Guide } from '../types'
 import type { LingerieDraft } from './draft'
 
 export function flat(d: LingerieDraft): Picture {
@@ -173,7 +173,7 @@ export function lingerieGuide(
     },
     list: d.pieces.map((p) => ({
       no: p.no,
-      name: t.piece[p.id],
+      name: t.piece[p.id as 'front'],
       cuts: p.cut.map((c) => t.cut(c.count, t.cloth[c.cloth], !!p.fold, !!c.pair)),
     })),
     stitch: [
