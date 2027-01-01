@@ -1,3 +1,5 @@
+import type { Worn } from './useGarment'
+import { BustFit } from './BustFit'
 import type { Measurements } from '../body/measurements'
 import { useApp } from '../app/store'
 import type { LingerieDraft } from '../garments/lingerie/draft'
@@ -8,11 +10,11 @@ import { LingeriePanel } from './Lingerie'
 
 const clampTo = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-export function ShirtStep({ draft, m }: { draft: TshirtDraft | LingerieDraft; m: Measurements }) {
-  return 'cups' in draft ? <><Picker draft={draft} /><LingeriePanel d={draft} /><Checks draft={draft} /></> : <Shirt draft={draft} m={m} />
+export function ShirtStep({ draft, m, fit }: { fit: Worn['fit']; draft: TshirtDraft | LingerieDraft; m: Measurements }) {
+  return 'cups' in draft ? <><Picker draft={draft} /><LingeriePanel d={draft} /><Checks draft={draft} /></> : <Shirt fit={fit} draft={draft} m={m} />
 }
 
-function Shirt({ draft, m }: { draft: TshirtDraft; m: Measurements }) {
+function Shirt({ draft, m, fit }: { fit: Worn['fit']; draft: TshirtDraft; m: Measurements }) {
   const { t, lang } = useText(), S = t.shirt, { setShirt } = useApp.getState(), o = draft.options, f = draft.finished
   // Lengths are shown as they end up on the shirt; the option behind them is the change from the standard.
   const shift = (key: 'lengthAdj' | 'sleeveAdj' | 'flare' | 'neckDepthAdj' | 'neckWidthAdj', now: number, lo: number, hi: number, k = 1) => ({
@@ -25,6 +27,7 @@ function Shirt({ draft, m }: { draft: TshirtDraft; m: Measurements }) {
       <Group title={S.fitGroup} open>
         <Choice label={S.fit} value={o.fit} onChange={(fit) => setShirt({ fit, chestEase: null })} options={[{ id: 'close', name: S.close }, { id: 'regular', name: S.regular }, { id: 'loose', name: S.loose }]} />
         <Length label={S.ease} hint={S.easeHint} plus value={f.chest - m.chest} min={-60} max={400} step={10} onChange={(chestEase) => setShirt({ chestEase })} />
+        <BustFit fit={fit} m={m} draft={draft} />
         <Choice label={S.waistShape} value={o.waistShape < 0.2 ? 'straight' : o.waistShape < 0.7 ? 'light' : 'shaped'} onChange={(v) => setShirt({ waistShape: { straight: 0, light: 0.4, shaped: 1 }[v] })} options={[{ id: 'straight', name: S.straight }, { id: 'light', name: S.light }, { id: 'shaped', name: S.shaped }]} />
         <Choice label={S.lengthTo} value={o.lengthTo} onChange={(lengthTo) => setShirt({ lengthTo, lengthAdj: 0 })} options={[{ id: 'crop', name: S.crop }, { id: 'hip', name: S.hip }, { id: 'thigh', name: S.thigh }, { id: 'knee', name: S.knee }, { id: 'calf', name: S.calf }, { id: 'ankle', name: S.ankle }]} />
         <Length label={S.length} hint={S.lengthHint} step={10} {...shift('lengthAdj', f.length, -200, 400)} />

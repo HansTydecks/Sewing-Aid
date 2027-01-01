@@ -55,7 +55,7 @@ export function draftLingerie(m: Measurements, garment: Style, edits: Partial<Se
   const cups = garment === 'Bra' || garment === 'Bralette',
     plunge = garment === 'Bralette',
     high = garment === 'Briefs'
-  const under = edits.under ?? Math.round(m.chest * 0.85)
+  const under = edits.under ?? (m.measuredUnderbust ? m.underbust : Math.round(m.chest * 0.85))
   const base = edits.base ?? Math.round(under * 0.205)
   const defaults: Settings = {
     under,

@@ -1,4 +1,3 @@
-import { Model } from './Lingerie'
 import { useEffect, useRef, useState } from 'react'
 import type { MeasureKey } from '../body/measurements'
 import { STEPS, useApp, type Step } from '../app/store'
@@ -35,13 +34,13 @@ export function App() {
       {people && <People onClose={() => setPeople(false)} />}
       <main>
         <div className="view">
-          <div className="keep" hidden={!is3d}>{'cups' in worn.draft && step !== 'person' ? <Model d={worn.draft} /> : <FittingRoom worn={worn} tape={tape} />}</div>
+          <div className="keep" hidden={!is3d}><FittingRoom worn={worn} tape={tape} /></div>
           {step === 'pattern' && <PatternSheet worn={worn} focus={focus} setFocus={show} allowance={allowance} />}
           {step === 'sew' && <Guide worn={worn} />}
         </div>
         <div className="panel" ref={panel}>
           {step === 'person' && <PersonStep worn={worn} tape={tape} setTape={setTape} />}
-          {step === 'design' && (worn.draft.base === 'kit' ? <KitStep draft={worn.draft} /> : worn.draft.base === 'skirt' ? <SkirtStep draft={worn.draft} m={worn.m} /> : <ShirtStep draft={worn.draft} m={worn.m} />)}
+          {step === 'design' && (worn.draft.base === 'kit' ? <KitStep draft={worn.draft} /> : worn.draft.base === 'skirt' ? <SkirtStep draft={worn.draft} m={worn.m} /> : <ShirtStep fit={worn.fit} draft={worn.draft} m={worn.m} />)}
           {step === 'pattern' && <PatternPanel {...{ worn, focus, setFocus: show, allowance, setAllowance }} />}
           {step === 'sew' && <SewPanel worn={worn} allowance={allowance} />}
           {next && <div className="next"><button type="button" className="main" onClick={() => go(next)}>{t.next[step]}</button></div>}

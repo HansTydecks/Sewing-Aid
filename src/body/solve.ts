@@ -64,7 +64,12 @@ function levelsOf(d: BodyData, figure: Figure): Levels {
   return levels
 }
 
-export function measure(d: BodyData, figure: Figure, p: Float32Array): Taped {
+// Follow the apex when the bust height moves, keeping the band clear of the waist.
+function bandY(p:Float32Array,L:Levels) {
+  const waist=p[L.waist*3+1], chest=p[L.chest*3+1]
+  return Math.max(waist+35,chest-90)
+}
+export function measure(d: BodyData, figure: Figure, p: Float32Array, fitBand=false): Taped {
   const L = levelsOf(d, figure), T = d.triangles, { lo, hi } = extent(d, p), h = hi - lo
   const y = (i: number) => p[i * 3 + 1]
   const at = (i: number): Vec => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]
@@ -75,7 +80,7 @@ export function measure(d: BodyData, figure: Figure, p: Float32Array): Taped {
   const neck = landmark(d, p, 'neck')
   return {
     height: h,
-    chest: trunk(p, T, y(L.chest)), underbust: trunk(p, T, y(L.underbust)), waist: trunk(p, T, y(L.waist)), hip: trunk(p, T, y(L.hip)),
+    chest: trunk(p, T, y(L.chest)), underbust: trunk(p, T, fitBand ? bandY(p,L) : y(L.underbust)), waist: trunk(p, T, y(L.waist)), hip: trunk(p, T, y(L.hip)),
     neck: trunk(p, T, neck[1] + h * 0.011),
     shoulder: dist(at(L.shoulderL), at(L.shoulderR)) * 1.02,
     backLength: (y(L.nape) - y(L.waist)) * 1.03,
@@ -103,6 +108,7 @@ export function tapeLine(d: BodyData, figure: Figure, b: Body, key: MeasureKey):
   switch (key) {
     case 'height': return { points: [[h * 0.24, 0, 0], [h * 0.24, h, 0]], closed: false }
     case 'chest': case 'waist': case 'hip': return ring(b.levels[key])
+    case 'underbust': return ring(bandY(p,L))
     case 'highBust': return ring(b.levels.chest + (S[1] - b.levels.chest) * 0.5)
     case 'neck': return ring(neck[1] + h * 0.011)
     case 'head': return ring(h - h * 0.062)
@@ -139,7 +145,7 @@ export function solveBody(d: BodyData, m: Measurements): Body {
   const want: Taped = {
     height: m.height, chest: m.chest, waist: m.waist, hip: m.hip, neck: m.neck, shoulder: m.shoulder, backLength: m.backLength,
     armLength: m.armLength, upperArm: m.upperArm, wrist: m.wrist,
-    underbust: m.figure === 'female' ? m.chest - 40 - 1.7 * Math.max(0, m.chest - m.highBust) : m.chest * 0.93,
+    underbust: m.measuredUnderbust ? m.underbust : m.figure === 'female' ? m.chest - 40 - 1.7 * Math.max(0, m.chest - m.highBust) : m.chest * 0.93,
   }
   const names = Object.keys(want) as (keyof Taped)[]
   const weightsOf = (x: number[]) => {
@@ -148,9 +154,21 @@ export function solveBody(d: BodyData, m: Measurements): Body {
     return w
   }
   const buf = new Float32Array(fig.base.length)
+  // Shape preferences are soft targets. Actual tape readings take precedence.
+  const penalty = (k: string, value: number) => {
+    if (k === 'muscle' && m.build) return (value - (m.build === 'athletic' ? 1 : -.85)) * 8
+    if (k === 'weight' && m.build) return (value - (m.build === 'soft' ? .38 : -.16)) * 1.8
+    if (k === 'cup' && m.measuredUnderbust) return value * 5
+    return value * CONTROLS[k].cost
+  }
+  const tolerance = (k: keyof Taped) => k === 'underbust' && m.measuredUnderbust ? 10 : TOLERANCE[k]
+  // Fit the ribcage first. The horizontal slice through the lower pole of
+  // a projected bust is not the circumference of the ribs underneath it.
+  const contour = m.figure === 'female' && (m.measuredUnderbust || m.lift || m.projection || m.chest-m.highBust>90)
+  const frameChest = contour ? Math.min(m.chest,Math.max(m.highBust-20, want.underbust + 95)) : m.chest
   const residual = (x: number[]) => {
-    const t = measure(d, m.figure, shape(fig, weightsOf(x), buf))
-    return [...names.map((n) => ((t[n] - want[n]) / TOLERANCE[n]) * 4), ...keys.map((k, i) => x[i] * CONTROLS[k].cost)]
+    const t = measure(d, m.figure, shape(fig, weightsOf(x), buf),m.measuredUnderbust)
+    return [...names.map((n) => ((t[n] - (n==='chest'?frameChest:want[n])) / tolerance(n)) * 4), ...keys.map((k, i) => penalty(k,x[i]))]
   }
   const norm = (r: number[]) => r.reduce((s, v) => s + v * v, 0)
 
@@ -177,12 +195,43 @@ export function solveBody(d: BodyData, m: Measurements): Body {
   let positions = shape(fig, weights)
   const L = levelsOf(d, m.figure)
   if (m.figure === 'female') soften(d, positions)
+  if (m.figure === 'female' && m.lift) {
+    // Follow the bust landmark, fading into the upper chest and ribs. Leave arms and spine fixed.
+    const center = positions[L.chest*3+1], limit = landmark(d,positions,'l-shoulder')[0]
+    const smooth = (v:number) => {const t=Math.min(1,Math.max(0,v));return t*t*(3-2*t)}
+    for (let i=0;i<d.vertices*3;i+=3) {
+      const front = smooth((positions[i+2]-15)/65), torso=smooth((limit-Math.abs(positions[i]))/55)
+      positions[i+1] += m.lift * front * torso * smooth(1-Math.abs(positions[i+1]-center)/135)
+    }
+  }
+  if (contour) {
+    // Smooth displacement on the front only. Add volume at the two apexes,
+    // tapering into the sternum, rib band and upper chest.
+    const center = positions[L.chest*3+1], rib = bandY(positions,L)
+    const shoulder=landmark(d,positions,'l-shoulder')[0]
+    const extra=Math.min(100,(m.chest-frameChest)*.48)+(m.projection??0)*24
+    const radius=shoulder*.46
+    const falloff=(v:number)=>Math.exp(-v*v)
+    for(let i=0;i<d.vertices*3;i+=3){
+      const x=Math.abs(positions[i]), y=positions[i+1], z=positions[i+2]
+      if(z<=15 || x>=shoulder || y<=rib)continue
+      const t=Math.min(1,(y-rib)/Math.max(1,center-rib))
+      // Round the lower pole into the band. Above the apex the curve
+      // transitions more gradually into the upper chest.
+      const vertical=y<center?Math.sqrt(t*(2-t)):falloff(((y-center)/99)**1.25)
+      const fade=Math.min(1,(z-15)/65)*Math.min(1,(shoulder-x)/52)
+      const width=.22+.78*falloff((x-radius)/78)
+      positions[i+2]+=extra*vertical*fade*width
+      // Leave more of the added volume below the apex than above it.
+      if(y<center) positions[i+1]-=Math.max(0,extra)*.14*fade*width*Math.sin(Math.PI*t)
+    }
+  }
   positions = tighten(d, m, positions, L)
   const { lo, hi } = extent(d, positions), stretch = m.height / (hi - lo)
   for (let i = 1; i < positions.length; i += 3) positions[i] = (positions[i] - lo) * stretch
-  const measured = measure(d, m.figure, positions)
+  const measured = measure(d, m.figure, positions,m.measuredUnderbust)
   const missed: Body['missed'] = {}
-  for (const n of names) if (n !== 'underbust' && Math.abs(measured[n] - want[n]) > TOLERANCE[n]) missed[n] = measured[n] - want[n]
+  for (const n of names) if ((n !== 'underbust' || m.measuredUnderbust) && Math.abs(measured[n] - want[n]) > tolerance(n)) missed[n] = measured[n] - want[n]
   const y = (i: number) => positions[i * 3 + 1]
   return { positions, weights, measured, missed, levels: { floor: 0, chest: y(L.chest), waist: y(L.waist), hip: y(L.hip), nape: y(L.nape) } }
 }
@@ -241,15 +290,18 @@ function tighten(d: BodyData, m: Measurements, pos: Float32Array, L: Levels): Fl
   const p = Float32Array.from(pos)
   const S = landmark(d, p, 'l-shoulder')
   for (let pass = 0; pass < 3; pass++) {
-    const bands = (['hip', 'waist', 'chest'] as const).map((k) => {
-      const y = p[L[k] * 3 + 1]
-      return { y, k: m[k] / trunk(p, d.triangles, y) }
+    const sites: ('hip'|'waist'|'underbust'|'chest')[]=['hip','waist','chest']
+    if (m.measuredUnderbust && p[L.chest*3+1] > bandY(p,L)+35) sites.splice(2,0,'underbust')
+    const bands = sites.map((k) => {
+      const y = k==='underbust'?bandY(p,L):p[L[k] * 3 + 1]
+      const ratio=m[k] / trunk(p, d.triangles, y)
+      return { y, k: k==='underbust'?Math.min(1.05,Math.max(.95,ratio)):ratio }
     })
     if (bands.every((b) => Math.abs(b.k - 1) < 0.002)) break
-    const [hip, , chest] = bands
+    const hip=bands[0], chest=bands[bands.length-1]
     const knots = [{ y: hip.y - (chest.y - hip.y) * 0.9, k: 1 }, ...bands, { y: S[1] + 15, k: 1 }]
     const scale = (y: number) => {
-      if (y <= knots[0].y || y >= knots[4].y) return 1
+      if (y <= knots[0].y || y >= knots[knots.length-1].y) return 1
       const i = knots.findIndex((q) => q.y >= y), a = knots[i - 1], b = knots[i], t = (y - a.y) / (b.y - a.y), s = t * t * (3 - 2 * t)
       return a.k + (b.k - a.k) * s
     }

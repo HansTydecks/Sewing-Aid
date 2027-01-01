@@ -26,7 +26,7 @@ export function wearer(m: Measurements, child: number): Wearer {
     const size = CHILD_SIZES.reduce((a, b) => (Math.abs(b - child) < Math.abs(a - child) ? b : a)), [chest, waist, hip, head] = CHILD[size].map((v) => v * 10), h = size * 10
     const inseam = h * 0.59 - 170, rise = h * 0.1 + 80
     return {
-      figure: 'male', height: h, chest, waist, hip, head, highBust: chest, neck: h * 0.09 + 170, shoulder: h * 0.185 + 70, backLength: h * 0.185 + 60, armLength: h * 0.39 - 35,
+      figure: 'male', height: h, chest, waist, hip, head, underbust: chest, highBust: chest, neck: h * 0.09 + 170, shoulder: h * 0.185 + 70, backLength: h * 0.185 + 60, armLength: h * 0.39 - 35,
       upperArm: h * 0.09 + 80, wrist: h * 0.035 + 75, hipDepth: rise * 0.68, waistH: inseam + rise, rise, inseam, under: chest, thigh: hip * 0.57, knee: hip * 0.4, calf: hip * 0.38, ankle: hip * 0.3, foot: h * 0.15 + 2, hand: h * 0.07 + 70, child: size,
     }
   }

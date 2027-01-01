@@ -42,6 +42,14 @@ Then open the address shown in the terminal. `npm run build` writes a static sit
 
 Anyone with the address can open the page. Each visitor's measurements stay in their own browser.
 
+## Fitting a dress over a fuller bust
+
+In **Person**, measure the full bust in the intended bra. Enter the high bust above the fullest part and the underbust around the ribcage. Use the side view to choose projection and raise or lower the bust point. Check shoulder width separately. The solver tries to preserve the measured circumferences when the profile changes. Review any missed measurements before judging fit.
+
+In **Design**, choose a knit dress and compare **Bust fit** with the **Fit map** after the cloth settles. Extra width is the entire finished circumference minus the body circumference. The stretch reading uses the 90th percentile across front-panel vertices within 4 cm of bust height. The gap reading is the median distance from the surface there. These describe the simulated garment in a standing pose. They are estimates, not a size recommendation. Check the shoulders and waist before changing overall ease. If the dress is loose there and pulls only at the bust, try a full-bust adjustment on a test pattern. The knit block does not add a dart.
+
+The figure uses adult MakeHuman meshes, landmarks and shape targets. Body composition changes the surface while retaining measurement targets. There is no internal tissue or skeletal physics. Hair is cosmetic and does not participate in cloth collision. Lingerie uses an on-body style illustration and a separate garment view.
+
 ## Before you cut good fabric
 
 1. Print at **100 %** ("actual size") and measure the test square. It must be exactly 10 cm.
