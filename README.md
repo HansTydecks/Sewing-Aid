@@ -20,6 +20,12 @@ npm run dev
 
 Then open the address shown in the terminal. `npm run build` writes a static site to `dist/` that any web host can serve, and `npm test` runs the tests.
 
+## Put it online
+
+`.github/workflows/pages.yml` tests and builds the app and puts it on GitHub Pages after every push to the default branch. Switch it on once: repository **Settings > Pages > Source: GitHub Actions**. The address is then <https://hanstydecks.github.io/Sewing-Aid/>.
+
+Anyone with the address can open the page. Each visitor's measurements stay in their own browser.
+
 ## Before you cut good fabric
 
 1. Print at **100 %** ("actual size") and measure the test square. It must be exactly 10 cm.
