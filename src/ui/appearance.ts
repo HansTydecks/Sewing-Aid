@@ -180,8 +180,8 @@ export class Appearance {
       f = person.figure
     // Never draw the old mesh with the next figure's base layer while assets load.
     this.group.visible = f === this.activeFigure
-    const hair = person.hair ?? (f === 'female' ? 'ponytail01' : 'short01')
-    const pieces = ['low-poly', 'eyebrow001', 'eyelashes01', ...(hair === 'none' ? [] : [hair])]
+    const hair = person.hair ?? (f === 'female' ? 'long01' : 'short02')
+    const pieces = ['high-poly', 'eyebrow001', 'eyelashes01', ...(hair === 'none' ? [] : [hair])]
     const [uv, skin, extras] = await Promise.all([
       binary('skin'),
       texture(f),
@@ -195,6 +195,8 @@ export class Appearance {
     const { chest, waist, hip } = b.levels
     this.uniforms.levels.value.set(chest, waist, hip, b.measured.height / 1700)
     this.skin.map = skin
+    this.skin.bumpMap=skin
+    this.skin.bumpScale=.00045
     this.skin.needsUpdate = true
     const geo = new T.BufferGeometry(),
       base = d.figures[f].base
@@ -217,7 +219,7 @@ export class Appearance {
     body.castShadow = body.receiveShadow = true
     this.group.add(body)
     for (const { id, buf, map } of extras) {
-      const eye = id === 'low-poly',
+      const eye = id === 'high-poly',
         hairPiece = id === hair
       const color = hairPiece ? new T.Color(person.hairColour ?? hairColours[1]).multiplyScalar(2.2) : new T.Color(0xffffff)
       const mat = new T.MeshStandardMaterial({
@@ -225,12 +227,13 @@ export class Appearance {
         color,
         transparent: !eye && !hairPiece,
         opacity: hairPiece || eye ? 1 : 0.78,
-        alphaTest: eye ? 0 : hairPiece ? 0.32 : 0.05,
+        alphaTest: eye ? 0.45 : hairPiece ? 0.12 : 0.05,
         side: T.DoubleSide,
-        roughness: eye ? 0.24 : 0.68,
+        roughness: eye ? 0.29 : hairPiece ? 0.48 : 0.68,
       })
       const mesh = new T.Mesh(attachment(buf, p), mat)
       mesh.castShadow = hairPiece
+      mesh.receiveShadow = hairPiece
       if (hairPiece) { this.hair = mesh; mesh.visible = !this.covered }
       this.group.add(mesh)
     }

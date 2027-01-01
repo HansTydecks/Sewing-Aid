@@ -245,3 +245,11 @@ dialog::backdrop { background: rgb(5 25 21 / .6); }
 .bustFit small { display:block; color:var(--soft); line-height:1.35; }
 .bustFit .pair { margin:10px 0; }
 .bustFit b { display:block; font:700 21px var(--head); }
+
+.room .pose { cursor: pointer; max-width: 9em; }
+@media (max-width: 899px) {
+  .room .turns { gap: 4px; }
+  .room .turns .chip { font-size: 13px; padding-inline: 5px; }
+  .room .turns .choice span { font-size: 13px; padding-inline: 6px; }
+  .room .pose { max-width: 7em; }
+}

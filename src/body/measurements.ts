@@ -5,11 +5,14 @@ export const OPTIONAL = ['highBust', 'underbust', 'neck', 'shoulder', 'backLengt
 export type Required_ = (typeof REQUIRED)[number]
 export type Optional_ = (typeof OPTIONAL)[number]
 export type MeasureKey = Required_ | Optional_
-export const hairstyles = ['ponytail01','bob02','short01','short04','afro01','none'] as const
+export const hairstyles = ['ponytail01','bob02','short01','short04','afro01','braid01','long01','short02','none'] as const
 export interface Shape {
   build?: 'soft' | 'athletic'
   projection?: number
   lift?: number
+  fullness?: number
+  spacing?: number
+  breadth?: number
 }
 export type Measurements = Shape & Record<MeasureKey, number> & { figure: Figure; measuredUnderbust?: boolean }
 
@@ -55,9 +58,17 @@ export function estimate(figure: Figure, r: Record<Required_, number>, highBust?
 }
 
 export function measurementsOf(p: Person): Measurements {
-  const { figure, required, measured, build, projection, lift } = p
+  const { figure, required, measured, build, projection, lift, fullness, spacing, breadth } = p
   const m = { figure, ...estimate(figure, required, measured.highBust), ...clean(measured), ...required }
-  return { ...m, build, measuredUnderbust: !!measured.underbust, ...(figure === 'female' && {projection,lift}) }
+  return { ...m, build, measuredUnderbust: !!measured.underbust, ...(figure === 'female' && {projection,lift,fullness,spacing,breadth}) }
 }
 const clean = (m: Partial<Record<Optional_, number>>) =>
   Object.fromEntries(Object.entries(m).filter(([, v]) => typeof v === 'number' && v > 0)) as Partial<Record<Optional_, number>>
+
+// Approximate EU cup intervals, centred at 13 cm for A. Use the actual
+// underbust as the baseline, without rounding it to a commercial band.
+export const cups = Array.from('ABCDEFGHIJKLMNOP', (letter, i) => ({letter, difference:130+20*i}))
+export function cupEstimate(under:number, difference:number) {
+  const full = under + difference
+  return full >= LIMITS.chest[0] && full <= LIMITS.chest[1] ? full : null
+}

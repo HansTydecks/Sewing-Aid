@@ -110,6 +110,7 @@ export class GarmentView {
     g.setAttribute('position', new THREE.BufferAttribute(d.positions, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(d.normals, 3))
     g.setAttribute('color', new THREE.BufferAttribute(color, 3))
+    g.setAttribute('clearance', new THREE.BufferAttribute(d.gap, 1))
     g.setAttribute('aCloth', new THREE.BufferAttribute(d.uv, 2))
     g.setAttribute('aRib', new THREE.BufferAttribute(rib, 1))
     g.setAttribute('aLine', new THREE.BufferAttribute(line, 4))

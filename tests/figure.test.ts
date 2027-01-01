@@ -29,14 +29,19 @@ it('changes bust projection and height while preserving rib and full-bust measur
   expect(results[2].front - results[0].front).toBeGreaterThan(10)
 })
 it('binds hairstyles and facial features to both body meshes', () => {
-  for (const name of [...hairstyles.filter((x) => x !== 'none'), 'low-poly', 'eyebrow001', 'eyelashes01']) {
+  for (const name of [...hairstyles.filter((x) => x !== 'none'), 'high-poly', 'eyebrow001', 'eyelashes01']) {
     const b = readFileSync('public/appearance/' + name + '.bin')
     for (const { base } of Object.values(d.figures)) {
       const geo = attachment(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, base)
       expect(geo.attributes.uv.count).toBe(geo.attributes.position.count)
       expect(geo.attributes.position.array.every(Number.isFinite)).toBe(true)
       geo.computeBoundingBox()
-      expect(geo.boundingBox!.min.y).toBeGreaterThan(0.25)
+      const {min,max}=geo.boundingBox!
+      // Long hair runs down the back, but its roots must stay on the head.
+      expect(max.y).toBeGreaterThan(.60)
+      const length=name==='long01'?.82:name==='braid01'?.65:.52
+      expect(max.y-min.y).toBeLessThan(length)
+      if(name!=='long01' && name!=='braid01')expect(min.y).toBeGreaterThan(.25)
       geo.dispose()
     }
   }
@@ -60,4 +65,12 @@ it('distinguishes local pulling from general looseness', () => {
   expect(fitCue(pull, { gap: 34 }, 30)).toBe('local')
   expect(fitCue(pull, null, 30)).toBe('pull')
   expect(fitCue({ stretch: 2, gap: 32 }, { gap: 24 }, 30)).toBe('room')
+})
+it('reshapes a full bust without changing the target tape measurements', () => {
+  const pair = [-1,1].map(k=>solveBody(d,measurementsOf({...person,spacing:k*25,breadth:k,fullness:k})))
+  for(const b of pair){
+    expect(Math.abs(b.measured.chest-1040)).toBeLessThan(6)
+    expect(Math.abs(b.measured.underbust-800)).toBeLessThan(10)
+  }
+  expect(pair[0].positions.some((v,i)=>Math.abs(v-pair[1].positions[i])>15)).toBe(true)
 })

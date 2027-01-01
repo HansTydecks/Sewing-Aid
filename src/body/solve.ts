@@ -164,7 +164,7 @@ export function solveBody(d: BodyData, m: Measurements): Body {
   const tolerance = (k: keyof Taped) => k === 'underbust' && m.measuredUnderbust ? 10 : TOLERANCE[k]
   // Fit the ribcage first. The horizontal slice through the lower pole of
   // a projected bust is not the circumference of the ribs underneath it.
-  const contour = m.figure === 'female' && (m.measuredUnderbust || m.lift || m.projection || m.chest-m.highBust>90)
+  const contour = m.figure === 'female' && (m.measuredUnderbust || m.lift || m.spacing || m.breadth || m.fullness || m.projection || m.chest-m.highBust>90)
   const frameChest = contour ? Math.min(m.chest,Math.max(m.highBust-20, want.underbust + 95)) : m.chest
   const residual = (x: number[]) => {
     const t = measure(d, m.figure, shape(fig, weightsOf(x), buf),m.measuredUnderbust)
@@ -211,6 +211,7 @@ export function solveBody(d: BodyData, m: Measurements): Body {
     const shoulder=landmark(d,positions,'l-shoulder')[0]
     const extra=Math.min(100,(m.chest-frameChest)*.48)+(m.projection??0)*24
     const radius=shoulder*.46
+    const spread=(m.spacing??0)/2, breadth=m.breadth??0, fullness=m.fullness??0
     const falloff=(v:number)=>Math.exp(-v*v)
     for(let i=0;i<d.vertices*3;i+=3){
       const x=Math.abs(positions[i]), y=positions[i+1], z=positions[i+2]
@@ -220,7 +221,14 @@ export function solveBody(d: BodyData, m: Measurements): Body {
       // transitions more gradually into the upper chest.
       const vertical=y<center?Math.sqrt(t*(2-t)):falloff(((y-center)/99)**1.25)
       const fade=Math.min(1,(z-15)/65)*Math.min(1,(shoulder-x)/52)
-      const width=.22+.78*falloff((x-radius)/78)
+      // Move the existing tissue as well as the added volume so shape
+      // controls also work with little difference between high and full bust.
+      const local=falloff((x-radius)/75)*vertical*fade
+      const side=Math.min(1,x/55)
+      positions[i]+=Math.sign(positions[i])*side*local*(spread+breadth*(x-radius)*.32)
+      const width=.22+.78*falloff((x-radius)/(78+12*breadth))
+      const dy=(y-center)/52
+      positions[i+2]+=local*(fullness*28*dy*falloff(dy*.76)-breadth*8)
       positions[i+2]+=extra*vertical*fade*width
       // Leave more of the added volume below the apex than above it.
       if(y<center) positions[i+1]-=Math.max(0,extra)*.14*fade*width*Math.sin(Math.PI*t)

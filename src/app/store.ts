@@ -62,6 +62,7 @@ export function readPeople(x: unknown): Person[] {
       id: typeof q.id === 'string' && q.id ? q.id : newId(), name: String(q.name ?? '').slice(0, 60), figure: q.figure,
       required: required as Person['required'], measured,
       build: q.build === 'soft' || q.build === 'athletic' ? q.build : undefined,
+      spacing: num(q.spacing, [-30,30]), breadth: num(q.breadth, [-1,1]), fullness: num(q.fullness, [-1,1]),
       lift: num(q.lift, [-30,30]), projection: num(q.projection, [-1,1]),
       hair: q.hair && hairstyles.includes(q.hair) ? q.hair : undefined,
       hairColour: q.hairColour && colour(q.hairColour,'#58372b'),

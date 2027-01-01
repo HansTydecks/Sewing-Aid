@@ -40,6 +40,9 @@ export function App() {
         </div>
         <div className="panel" ref={panel}>
           {step === 'person' && <PersonStep worn={worn} tape={tape} setTape={setTape} />}
+          {step==='design' && !('cups' in worn.draft) && (worn.draft.base!=='kit'||worn.draft.scene.drapes.length>0) &&
+            <Choice label={lang==='de'?'Stofffall · Vorschau':'Fabric drape · preview'} value={worn.fall} onChange={worn.setFall}
+              options={[{id:'fluid',name:lang==='de'?'Fließend':'Fluid'},{id:'original',name:lang==='de'?'Original':'Original'},{id:'crisp',name:lang==='de'?'Steif':'Crisp'}]} />}
           {step === 'design' && (worn.draft.base === 'kit' ? <KitStep draft={worn.draft} /> : worn.draft.base === 'skirt' ? <SkirtStep draft={worn.draft} m={worn.m} /> : <ShirtStep fit={worn.fit} draft={worn.draft} m={worn.m} />)}
           {step === 'pattern' && <PatternPanel {...{ worn, focus, setFocus: show, allowance, setAllowance }} />}
           {step === 'sew' && <SewPanel worn={worn} allowance={allowance} />}

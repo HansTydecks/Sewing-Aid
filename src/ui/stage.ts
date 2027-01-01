@@ -1,3 +1,4 @@
+import { Motion } from './motion'
 import { Appearance } from './appearance'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -15,7 +16,9 @@ export class Stage {
   private figure = new THREE.Group()
   private lower = false
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>
+  readonly motion=new Motion()
   private queued = false
+  private disposed=false
   private height = 1.7
   private anim = 0
   private watch: ResizeObserver
@@ -41,7 +44,10 @@ export class Stage {
     this.scene.add(key, key.target)
     const rim = new THREE.DirectionalLight(0xdfe8ff, 1.1)
     rim.position.set(-2.4, 2.2, -2)
-    this.scene.add(rim)
+    rim.intensity=1.85
+    const fill=new THREE.DirectionalLight(0xffe6dd,.72)
+    fill.position.set(-1.6,2.1,2.8)
+    this.scene.add(rim,fill)
 
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(0.62, 72), new THREE.MeshStandardMaterial({ roughness: 1 }))
     this.floor.rotation.x = -Math.PI / 2
@@ -128,6 +134,8 @@ export class Stage {
 
   dispose() {
     cancelAnimationFrame(this.anim)
+    this.disposed=true
+    this.motion.dispose()
     this.watch.disconnect()
     this.controls.dispose()
     this.appearance.dispose()
@@ -146,6 +154,12 @@ export class Stage {
   draw() {
     if (this.queued) return
     this.queued = true
-    requestAnimationFrame(() => { this.queued = false; this.renderer.render(this.scene, this.camera) })
+    requestAnimationFrame(now => {
+      this.queued=false
+      if(this.disposed)return
+      for(const root of [this.figure,this.tapes,this.garment])this.motion.attach(root)
+      if(this.motion.advance(now))this.draw()
+      this.renderer.render(this.scene, this.camera)
+    })
   }
 }

@@ -103,10 +103,10 @@ function anchor(id) {
   }
   return nearest.get(id)
 }
-for (const name of ['low-poly', 'eyebrow001', 'eyelashes01', 'bob02', 'short01', 'short04', 'ponytail01', 'afro01']) {
-  const hair = !name.startsWith('eye') && name !== 'low-poly'
+for (const name of ['high-poly', 'eyebrow001', 'eyelashes01', 'bob02', 'short01', 'short04', 'ponytail01', 'afro01', 'braid01', 'long01', 'short02']) {
+  const hair = !name.startsWith('eye') && name !== 'high-poly'
   const path =
-    (hair ? 'hair' : name === 'low-poly' ? 'eyes' : name.startsWith('eyebrow') ? 'eyebrows' : 'eyelashes') + '/' + name + '/'
+    (hair ? 'hair' : name === 'high-poly' ? 'eyes' : name.startsWith('eyebrow') ? 'eyebrows' : 'eyelashes') + '/' + name + '/'
   const obj = mesh(path + name),
     lines = read(path + name + '.mhclo')
   const rows = lines.filter((x) => /^\s*\d/.test(x)).map((x) => x.trim().split(/\s+/).map(Number))
@@ -129,11 +129,11 @@ for (const name of ['low-poly', 'eyebrow001', 'eyelashes01', 'bob02', 'short01',
     Buffer.concat([Buffer.from(new Float32Array(data).buffer), Buffer.from(new Uint16Array(obj.tri).buffer), uv16(obj.coords)]),
   )
   const png =
-    name === 'low-poly'
+    name === 'high-poly'
       ? 'eyes/materials/brown_eye.png'
       : path +
         read(path + name + '.mhmat')
           .find((l) => l.startsWith('diffuseTexture'))
           .split(/\s+/)[1]
-  texture(png, name, hair ? 1024 : 512, hair)
+  texture(png, name, hair ? 2048 : 1024, hair)
 }

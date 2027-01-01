@@ -41,6 +41,12 @@ In **Design**, choose a knit dress and compare **Bust fit** with the **Fit map**
 
 The figure uses adult MakeHuman meshes, landmarks and shape targets. Body composition changes the surface while retaining measurement targets. There is no internal tissue or skeletal physics. Hair is cosmetic and does not participate in cloth collision. Lingerie uses an on-body style illustration and a separate garment view.
 
+**Cup size (EU estimate)** sets full bust from the displayed underbust using 13 cm for A and another 2 cm per letter. It saves the current underbust. Compare this with a tape measurement, as brand sizing varies. The letters describe a body estimate. Set the actual bra pattern dimensions separately. Fullness, width, spacing, projection and bust height change the body used for the drape.
+
+**Fabric drape** changes bending resistance for simulated panels. Fluid is the softer preview, Original uses the garment defaults, and Crisp resists bending. Pattern dimensions and stretch settings stay the same.
+
+Use the pose menu under the figure to shift weight, play Flow or pause. The pose preview bends the settled mesh at body landmarks. Garment clearance and a damped spring drive the trailing hem. There is no frame-by-frame collision solve, so loose garments and hair can intersect. The fit map uses the measuring pose. Pose and drape preview choices reset when you reload.
+
 ## Before you cut good fabric
 
 1. Print at **100 %** ("actual size") and measure the test square. It must be exactly 10 cm.

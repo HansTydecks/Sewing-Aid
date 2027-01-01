@@ -8,6 +8,7 @@ import { cm, signed } from '../i18n'
 import { Choice, useText } from './controls'
 import { BodyShape } from './bodyShape'
 import { FIT_STOPS, GarmentView } from './garmentView'
+import type { Pose } from './motion'
 import { Stage } from './stage'
 import { entryOf } from '../garments/catalogue'
 import type { Worn } from './useGarment'
@@ -27,6 +28,7 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
   const { t, lang } = useText(), step = useApp((s) => s.step), look = useApp((s) => s.look)
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), garment = useRef<GarmentView | null>(null)
   const [broken, setBroken] = useState(false), [modes, setModes] = useState<Record<string, Mode>>({ person: 'body', design: 'fabric' })
+  const [pose,setPose]=useState<Pose>('relax')
   const [view, setView] = useState<View>('front'), [whole, setWhole] = useState(true)
   const { fit, person, draft, m } = worn, wanted = 'cups' in draft ? 'body' : modes[step] ?? 'fabric', own = draft.base === 'kit' && step !== 'person' ? draft.scene : null, mode: Mode = own && ((wanted === 'body' && (own.alone || own.focus === 'object')) || (wanted === 'fit' && !own.drapes.length)) ? 'fabric' : wanted
   const lingerie = 'cups' in draft ? draft : undefined
@@ -49,6 +51,7 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
     const a=stage.current?.appearance
     if (!a || !fit.data || !fit.body) return
     const figure=fit.body.m.figure
+    stage.current?.motion.bind(fit.data,fit.body.body)
     a.update(fit.data,fit.body.body,{...person,figure}).catch(()=>setBroken(true))
   }, [fit.body,fit.data,person.hair,person.hairColour])
   const hidden = step !== 'person' && mode !== 'body' && !!shown && (shown.options.collar === 'hood' || (!!shown.scene.form && OVER_HAIR.has(shown.scene.form.name)))
@@ -80,6 +83,15 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
     if (on) { setView(on === 'backLength' || on === 'shoulder' ? 'back' : 'front'); setWhole(true) }
   }, [tape, fit.body, fit.data, mode, step])
 
+  const canPose=!alone && mode!=='fit' && (step==='person'||step==='design') && !(step==='design' && lingerie && solo)
+  useEffect(()=>{
+    const s=stage.current
+    if(!s)return
+    if(!canPose && pose==='pause')setPose('measure')
+    s.motion.pose=canPose?pose:'measure'
+    s.motion.softness=worn.fall==='fluid'?1.25:worn.fall==='crisp'?.45:.85
+    s.draw()
+  },[pose,canPose,worn.fall])
   const size = kit ? kit.wearer : m, facts = (low ? ['waist', 'hip'] as const : ['chest', 'waist', 'hip'] as const).map((k) => ({ k, v: (draft.finished as Record<string, number>)[k], body: size[k] })).filter((f) => f.v > 0)
   const message = fit.failed === 'load' ? t.view.loadFailed : fit.failed === 'fit' ? t.view.fitFailed : broken ? t.view.noWebgl : null
   const gradient = `linear-gradient(90deg, ${FIT_STOPS.map((s) => `${s.color} ${((s.at + 1) / 2) * 100}%`).join(', ')})`
@@ -101,6 +113,10 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
         {step==='design' && lingerie && <p className="facts">{lang==='de'?'Stilvorschau · keine Passformsimulation':'Style preview · fit is not simulated'}</p>}
         {step === 'design' && !lingerie && facts.length > 0 && <p className="facts">{facts.map(({ k, v, body }) => <span key={k}>{t.pattern.size[k]} {cm(lang, body, 0)} → <b>{cm(lang, v, 0)} {t.cm}</b> ({signed(lang, Math.round((v - body) / 10) * 10)})</span>)}</p>}
         <div className="turns">
+          {canPose && <select className="chip pose" value={pose} aria-label={lang==='de'?'Pose':'Pose'} onChange={e=>setPose(e.target.value as Pose)}>
+            {(['measure','relax','left','right','flow','pause'] as const).map((id,i)=>
+              <option key={id} value={id} disabled={id==='pause'&&pose!=='flow'&&pose!=='pause'}>{(lang==='de'?['Messpose','Entspannt','Links','Rechts','▶ Bewegung','Ⅱ Pause']:['Measuring','Relaxed','Lean left','Lean right','▶ Flow','Ⅱ Pause'])[i]}</option>)}
+          </select>}
           <Choice hideLabel label={t.view.drag} value={view} onChange={(v) => { setView(v); stage.current?.look(v, true, !whole || alone) }}
             options={[{ id: 'front', name: t.view.front }, { id: 'side', name: t.view.side }, { id: 'back', name: t.view.back }]} />
           {!alone && <button type="button" className="chip" onClick={() => setWhole(!whole)}>{whole ? t.view.closer : t.view.whole}</button>}

@@ -26,7 +26,7 @@ export class Fitting {
   private id = 0
   private timer = 0
   /** Without a draft only the body is wanted. */
-  private wanted: { m: Measurements; draft: Drapable | null } | null = null
+  private wanted: { m: Measurements; draft: Drapable | null; bend:number } | null = null
   private running = ''
   private bodies = new Map<string, NonNullable<FittingState['body']>>()
   private listeners = new Set<() => void>()
@@ -39,8 +39,8 @@ export class Fitting {
   snapshot = () => this.state
   private set(s: Partial<FittingState>) { this.state = { ...this.state, ...s }; this.listeners.forEach((f) => f()) }
 
-  want(m: Measurements, draft: Drapable | null) {
-    this.wanted = { m, draft }
+  want(m: Measurements, draft: Drapable | null, bend=1) {
+    this.wanted = { m, draft, bend }
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => this.start(), this.state.body ? 300 : 0)
   }
@@ -48,7 +48,11 @@ export class Fitting {
   private start() {
     const { data } = this.state, w = this.wanted
     if (!data || !w) return
-    const mk = JSON.stringify(w.m), input = w.draft ? drapeOf(w.draft) : null, key = mk + (input ? shapeKey(input) : 'body')
+    const mk = JSON.stringify(w.m), raw = w.draft ? drapeOf(w.draft) : null
+    // Keep material stretch and the cut fixed while varying bending rigidity.
+    const soften=(part:DrapeInput)=>({...part,body:part.body*w.bend})
+    const input=raw && ('kit' in raw?{...raw,parts:raw.parts.map(soften)}:soften(raw))
+    const key = mk + (input ? shapeKey(input) : 'body')
     if (this.running === key) return
     const known = this.bodies.get(mk)
     if (known && this.state.body !== known) this.set({ body: known })
