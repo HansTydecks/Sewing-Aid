@@ -330,7 +330,9 @@ export function draftTshirt(m: Measurements, input: TshirtOptions): TshirtDraft 
   const finished: Record<string, number> = {
     chest: chestF, waist: waistF, hip: widthAt(Math.min(hipY, hemY)) * 4, length: hemY,
     sleeve: sleeveLen, upperArm: arm, cuff, neck: neckSeam, opening, shoulder: length([neckP, shoulder]),
-    armholeDepth: depth, capHeight: cap.h, neckDepth: neckFront, waistY, hipY, hemWidth: widthAt(hemY) * 4,
+    armholeDepth: depth, capHeight: cap.h, neckDepth: neckFront, neckWidth: neckP.x * 2, waistY, hipY, hemWidth: widthAt(hemY) * 4,
   }
+  // Numbered without gaps, so that nobody looks for a piece that is not there.
+  pieces.forEach((p, i) => { p.no = i + 1 })
   return { pieces, checks, finished, options: o, shell, seams, buttons, buttonhole, neckSeam, collarShell, shoulderY: sub(shoulder, neckP).y }
 }

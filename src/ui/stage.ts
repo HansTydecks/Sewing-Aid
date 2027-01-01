@@ -15,6 +15,7 @@ export class Stage {
   private queued = false
   private height = 1.7
   private anim = 0
+  private watch: ResizeObserver
 
   constructor(private host: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
@@ -50,7 +51,8 @@ export class Stage {
     this.controls.maxPolarAngle = Math.PI * 0.56
     this.controls.addEventListener('change', () => this.draw())
     this.renderer.domElement.style.touchAction = 'pan-y'
-    new ResizeObserver(() => this.resize()).observe(host)
+    this.watch = new ResizeObserver(() => this.resize())
+    this.watch.observe(host)
     this.look('front', false)
     this.resize()
   }
@@ -107,7 +109,9 @@ export class Stage {
     this.zoomed = zoomed
     const angle = { front: 0.32, side: Math.PI / 2, back: Math.PI - 0.25 }[view]
     const target = new THREE.Vector3(0, this.targetY(), 0)
-    const r = (zoomed ? 2.35 : 4.35) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
+    // On low screens the buttons cover a good part of the picture, so step back to keep the figure clear of them.
+    const clear = 1 - 150 / Math.max(300, this.host.clientHeight || 800)
+    const r = Math.max(zoomed ? 2.35 : 4.35, (zoomed ? 0.84 : 1.8) / clear / 0.5) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
     const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls?.target ?? target))
     const to = new THREE.Spherical(r, 1.48, angle)
     const apply = (t: number) => {
@@ -141,6 +145,14 @@ export class Stage {
   }
 
   showBody(on: boolean) { if (this.body) this.body.visible = on; this.draw() }
+
+  dispose() {
+    cancelAnimationFrame(this.anim)
+    this.watch.disconnect()
+    this.controls.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
 
   resize() {
     const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1

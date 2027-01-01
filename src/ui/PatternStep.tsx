@@ -1,0 +1,62 @@
+import { useEffect, useMemo, useState } from 'react'
+import { sheets } from '../draw/layout'
+import { drawPiece } from '../draw/piece'
+import { toSvg } from '../draw/prims'
+import type { PieceId } from '../pattern/piece'
+import { cm } from '../i18n'
+import { useText } from './controls'
+import { Checks } from './ShirtStep'
+import type { Shirt } from './useShirt'
+
+export type Focus = PieceId | 'all'
+export const today = (lang: string) => new Date().toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB')
+
+export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }: { shirt: Shirt; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
+  const { t, lang } = useText(), P = t.pattern, { draft, m } = shirt, f = draft.finished
+  const body: Record<string, number> = { chest: m.chest, waist: m.waist, hip: m.hip, upperArm: m.upperArm }
+  return (
+    <>
+      <h1>{P.title}</h1>
+      <p className="lead">{P.hint}</p>
+      <div className="field">
+        <div className="pieces">
+          <button type="button" className="chip" aria-pressed={focus === 'all'} onClick={() => setFocus('all')}>{P.all}</button>
+          {draft.pieces.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={focus === p.id} onClick={() => setFocus(p.id)}>{p.no} {t.piece[p.id]}</button>)}
+        </div>
+      </div>
+      <label className="check"><input type="checkbox" checked={allowance} onChange={(e) => setAllowance(e.target.checked)} /><span>{P.allowance}</span></label>
+      <p className="hint">{allowance ? P.allowanceOnly : P.sewOnly}</p>
+      <Checks shirt={shirt} />
+      <table className="sizes">
+        <caption>{P.sizes} ({t.cm})</caption>
+        <thead><tr><td /><th scope="col">{P.bodyCol}</th><th scope="col">{P.shirtCol}</th></tr></thead>
+        <tbody>
+          {(Object.keys(P.size) as (keyof typeof P.size)[]).map((k) => <tr key={k}><th scope="row">{P.size[k]}</th><td>{body[k] ? cm(lang, body[k]) : ''}</td><td>{cm(lang, f[k])}</td></tr>)}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+const PAD = 50
+export function PatternSheet({ shirt, focus, setFocus, allowance }: { shirt: Shirt; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean }) {
+  const { t, lang } = useText(), { draft, person } = shirt
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 900px)').matches)
+  useEffect(() => { const q = matchMedia('(min-width: 900px)'), f = () => setWide(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f) }, [])
+  const view = useMemo(() => {
+    const one = draft.pieces.filter((p) => focus === 'all' || p.id === focus), pieces = one.length ? one : draft.pieces
+    const items = pieces.map((p) => ({ id: p.id, ...drawPiece(p, { t, lang, allowance, owner: person.name, date: today(lang), line: focus === 'all' ? 3 : 1.8, fill: true, brief: focus === 'all', text: 2 }) }))
+    const widest = Math.max(...items.map((i) => i.box.x1 - i.box.x0))
+    const placed = sheets(items, Math.max(widest, wide ? 1350 : 700), Infinity)[0]
+    return { placed, w: Math.max(...placed.map((p) => p.x + p.w)) + 2 * PAD, h: Math.max(...placed.map((p) => p.y + p.h)) + 2 * PAD }
+  }, [draft, focus, allowance, t, lang, person.name, wide])
+  return (
+    <section className="mat" aria-label={t.pattern.title}>
+      <svg viewBox={`${-PAD} ${-PAD} ${view.w} ${view.h}`} role="img" aria-label={draft.pieces.map((p) => t.piece[p.id]).join(', ')}>
+        <defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" className="gridline" /></pattern></defs>
+        <rect x={-4000} y={-4000} width={9000} height={9000} fill="url(#grid)" />
+        {view.placed.map((p) => <g key={p.id} className="piece" onClick={() => setFocus(focus === 'all' ? p.id as PieceId : 'all')} dangerouslySetInnerHTML={{ __html: toSvg(p.prims, undefined, 'Figtree Variable, Helvetica, sans-serif') }} />)}
+      </svg>
+    </section>
+  )
+}

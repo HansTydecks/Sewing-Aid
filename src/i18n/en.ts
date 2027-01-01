@@ -166,7 +166,7 @@ export const en = {
   },
 
   catalogue: {
-    title: 'What would you like to sew?', search: 'Search garments', open: 'Ready', planned: 'planned', none: 'No garment with this name on the list.',
+    title: 'What would you like to sew?', search: 'Search garments', planned: 'Planned: everything except the highlighted shirts.', none: 'No garment with this name on the list.',
     intro: 'The T-shirt is ready, together with the shirts that can be made from it. The others are on the plan.', count: (n: number) => `${n} garments on the list`,
   },
 }

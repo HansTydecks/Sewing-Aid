@@ -14,11 +14,15 @@ export interface PieceContext {
   /** Line weight multiplier for small views. */
   line?: number
   fill?: boolean
+  /** Lettering size multiplier for the screen. */
+  text?: number
+  /** Overview: one large name per piece instead of the small print. */
+  brief?: boolean
 }
 
 /** One pattern piece as it is printed, in mm, in the piece's own coordinates. */
 export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box } {
-  const { t } = c, k = c.line ?? 1, out: Prim[] = []
+  const { t } = c, k = c.line ?? 1, big = p.id === 'front' || p.id === 'back' || p.id === 'sleeve', z = big ? c.text ?? 1 : 1, out: Prim[] = []
   const sewn = outline(p), cut = c.allowance ? cutLine(p) : sewn
   const box = bounds([...cut, ...sewn])
   out.push({ k: 'line', pts: cut, close: true, stroke: 'ink', w: 0.5 * k, fill: c.fill ? 'paper' : undefined })
@@ -41,8 +45,8 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
     out.push({ k: 'text', at: pos, s, size, angle, anchor: 'middle', tone: 'soft' })
   }
   for (const e of p.edges) {
-    if (e.hem) beside(e.pts, t.sheet.hem, 4.5, 3)
-    else if (names[e.name] && (!small || p.id === 'collar')) beside(e.pts, names[e.name], small ? 3.4 : 4.5, 3, e.name === 'side' || e.name === 'armhole' ? 0.42 : 0.5)
+    if (e.hem) beside(e.pts, t.sheet.hem, 4.5 * z, 3)
+    else if (names[e.name] && (!small || p.id === 'collar')) beside(e.pts, names[e.name], small ? 3.4 : 4.5 * z, 3, e.name === 'side' || e.name === 'armhole' ? 0.42 : 0.5)
   }
 
   // Fold: a bracket with arrows pointing at the edge.
@@ -53,7 +57,7 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
     const bar = [A, add(A, mul(inn, off)), add(B, mul(inn, off)), B]
     out.push({ k: 'line', pts: bar, stroke: 'ink', w: 0.45 * k })
     for (const q of [A, B]) out.push({ k: 'line', pts: [q, add(q, add(mul(inn, 4), mul(d, 1.6))), add(q, add(mul(inn, 4), mul(d, -1.6)))], close: true, fill: 'ink' })
-    const size = Math.min(5, L * 0.09)
+    const size = Math.min(5 * z, L * 0.09)
     if (textWidth(t.sheet.fold, size) < L - 2 * m) beside(f.pts, t.sheet.fold, size, off + 1.5)
     else beside(f.pts, t.sheet.fold, Math.max(2.6, size * 0.75), off + 1)
   }
@@ -62,7 +66,7 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
   const [g0, g1] = p.grain, gd = unit(sub(g1, g0)), gn = pt(-gd.y, gd.x), gl = length([g0, g1]), ah = Math.min(5, gl * 0.2)
   out.push({ k: 'line', pts: [g0, g1], stroke: 'ink', w: 0.4 * k })
   for (const [q, s] of [[g0, 1], [g1, -1]] as const) out.push({ k: 'line', pts: [q, add(q, add(mul(gd, ah * s), mul(gn, ah * 0.36))), add(q, add(mul(gd, ah * s), mul(gn, -ah * 0.36)))], close: true, fill: 'ink' })
-  if (gl > 60) { const at = add(add(g0, mul(gd, gl * 0.5)), pt(-2.2, 0)); out.push({ k: 'text', at, s: t.sheet.grain, size: 4, angle: -90, anchor: 'middle', tone: 'soft' }) }
+  if (gl > 60) { const at = add(add(g0, mul(gd, gl * 0.5)), pt(-2.2, 0)); out.push({ k: 'text', at, s: t.sheet.grain, size: 4 * z, angle: -90, anchor: 'middle', tone: 'soft' }) }
 
   for (const n of notchMarks(p)) {
     const side = pt(-n.out.y, n.out.x), len = c.allowance && n.sa > 0 ? n.sa : 5
@@ -83,14 +87,20 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
     }
   }
 
+  if (c.brief) {
+    const s = `${p.no} ${t.piece[p.id]}`, upright = p.id === 'placket', across = upright ? box.y1 - box.y0 : box.x1 - box.x0
+    const size = Math.min(30, (across * 0.8) / textWidth(s, 1), freeHeight(sewn, p.labelAt, upright ? -90 : 0) * 0.5)
+    const at = upright ? pt(p.labelAt.x + size * 0.35, (box.y0 + box.y1) / 2) : pt(p.id === 'sleeve' ? p.labelAt.x : (box.x0 + box.x1) / 2, p.labelAt.y + size * 0.35)
+    return { prims: [...out.filter((q) => q.k !== 'text'), { k: 'text', at, s, size, bold: true, anchor: 'middle', angle: upright ? -90 : 0 }], box }
+  }
+
   // ---- Title block, sized to the room the piece offers
   const name = `${p.no}  ${t.piece[p.id]}`
   const cuts = p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth], !!p.fold, !!q.pair))
   const sa = p.edges.find((e) => e.sa > 0 && !e.hem)?.sa ?? 0
   const note = c.allowance ? t.sheet.allowanceIn(cm(c.lang, sa) + ' cm') : t.sheet.allowanceOut
-  const room = { front: 150, back: 150, sleeve: 220, collar: 130, neckband: 150, placket: 120 }[p.id]
-  const big = p.id === 'front' || p.id === 'back' || p.id === 'sleeve'
-  const title = big ? 9 : 4.2, body = big ? 4.6 : 2.9, angle = p.id === 'placket' ? -90 : 0
+  const room = { front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120 }[p.id]
+  const title = big ? 9 * z : 4.2, body = big ? 4.6 * z : 2.9, angle = p.id === 'placket' ? -90 : 0
   const who = [c.owner, c.date].filter(Boolean).join(', ')
   const lines: { s: string; size: number; bold?: boolean }[] = p.id === 'neckband' || p.id === 'placket'
     ? [{ s: name, size: title, bold: true }, ...wrap(cuts.join(', '), body, room).map((s) => ({ s, size: body })), ...wrap([note, who].filter(Boolean).join('. '), body, room).map((s) => ({ s, size: body }))]

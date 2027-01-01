@@ -54,10 +54,14 @@ export class GarmentView {
     this.mat.customProgramCacheKey = () => 'shirt'
   }
 
-  update(d: Draped, draft: TshirtDraft, colors: GarmentColors, mode: ViewMode) {
+  private drawn = new WeakMap<Draped, Float32Array>()
+
+  update(d: Draped, draft: TshirtDraft, look: GarmentColors, mode: ViewMode) {
+    // Collar and placket are built onto the shirt, so the map has nothing to say about them: plain grey.
+    const colors = mode === 'fit' ? { ...look, trim: '#9aa5a0', button: '#dfe4e1', thread: '#4c5652' } : look
     this.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
     this.group.clear()
-    const n = d.positions.length / 3, color = new Float32Array(n * 3), rib = new Float32Array(n), line = new Float32Array(n * 3).fill(99)
+    const n = d.positions.length / 3, color = new Float32Array(n * 3), rib = new Float32Array(n), known = this.drawn.get(d), line = known ?? new Float32Array(n * 3).fill(99)
     const main = new THREE.Color(colors.fabric), trim = new THREE.Color(colors.trim), c = new THREE.Color()
     const stops = FIT_STOPS.map((s) => ({ at: s.at, c: new THREE.Color(s.color) }))
     for (const p of d.panels) {
@@ -71,8 +75,9 @@ export class GarmentView {
         color.set([c.r, c.g, c.b], i * 3)
         rib[i] = isTrim && p.name === 'neckband' ? 1 : 0
       }
-      this.lines(d, p, line)
+      if (!known) this.lines(d, p, line)
     }
+    this.drawn.set(d, line)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(d.positions, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(d.normals, 3))
