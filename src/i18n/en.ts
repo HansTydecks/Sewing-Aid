@@ -10,13 +10,25 @@ export interface StepContext {
   sleeveless: boolean; hemBody: boolean; hemSleeve: boolean; ribBody: boolean; ribSleeve: boolean
   bodyRib: string; sleeveRib: string; armBand: string
 }
+/** The same for skirts. */
+export interface SkirtContext {
+  over: boolean; knit: boolean; firm: boolean
+  closing: 'elastic' | 'zip' | 'buttons'
+  sa: string; centreSa: string; hem: string; band: string
+  darts: boolean; split: boolean; tiers: number; gathered: boolean; ruffle: boolean
+  slit: string; slitAt: 'side' | 'back' | null; round: boolean
+  zip: string; elastic: string; elasticWidth: string; facing: string
+  /** The front that lies on top, seen by the wearer. */
+  top: 'left' | 'right'
+  buttons: number; buttonSize: string; buttonhole: string; firstButton: string; buttonGap: string
+}
 export interface StepText { title: string; text: string[]; tip?: string }
 
 export const en = {
   app: 'Sewing-Aid',
   language: 'Language',
-  steps: { person: 'Person', shirt: 'Design', pattern: 'Pattern', sew: 'Sew and print' },
-  next: { person: 'Next: choose and design', shirt: 'Next: see the pattern', pattern: 'Next: sew and print', sew: '' },
+  steps: { person: 'Person', design: 'Design', pattern: 'Pattern', sew: 'Sew and print' },
+  next: { person: 'Next: choose and design', design: 'Next: see the pattern', pattern: 'Next: sew and print', sew: '' },
   cm: 'cm', mm: 'mm', close: 'Close', cancel: 'Cancel', reset: 'Reset',
 
   people: {
@@ -40,7 +52,7 @@ export const en = {
   },
   measure: {
     height: 'Height', chest: 'Chest', waist: 'Waist', hip: 'Hips', highBust: 'High bust', neck: 'Neck', shoulder: 'Shoulder width',
-    backLength: 'Back length', armLength: 'Arm length', upperArm: 'Upper arm', wrist: 'Wrist', head: 'Head',
+    backLength: 'Back length', armLength: 'Arm length', upperArm: 'Upper arm', wrist: 'Wrist', head: 'Head', hipDepth: 'Waist to hips',
   },
   how: {
     height: 'Without shoes, back against a wall, from the floor to the top of the head.',
@@ -55,6 +67,7 @@ export const en = {
     upperArm: 'Around the thickest part of the upper arm, arm relaxed.',
     wrist: 'Around the wrist, over the bone.',
     head: 'Around the forehead and the widest part at the back. The neckline has to go over it.',
+    hipDepth: 'Down the side of the body, from the waist to the fullest part of the hips. Used for skirts. The 3D figure keeps its own hip height.',
   },
 
   shirt: {
@@ -80,6 +93,19 @@ export const en = {
     resetAll: (n: string) => `Reset ${n}`,
   },
 
+  skirt: {
+    shapeGroup: 'Shape and length', shape: 'Shape', straight: 'Straight', aline: 'A-line', half: 'Half circle', circle: 'Full circle', square: 'Handkerchief', tiers: 'Tiers',
+    fit: 'Fit at the hips', hipEase: 'Extra width at the hips', hipEaseHint: 'Compared with the body',
+    mini: 'Mini', knee: 'Knee', midi: 'Midi', ankle: 'Ankle', lengthHint: 'Measured from the bottom edge of the waistband', lengthHintBack: 'Measured at centre back, from the bottom edge of the waistband',
+    flare: 'Hem wider than the hips by', taper: 'Negative values make the hem narrower',
+    shorter: 'Front shorter by', tierCount: 'Number of tiers', fullness: 'Gathering', fullnessHint: 'How much longer each strip is than the edge it is sewn to',
+    ruffle: 'Ruffle at the hem', ruffleHint: 'Height of the gathered strip. 0 means none.', slit: 'Slit', slitHint: '0 means none',
+    waistGroup: 'Waist', closing: 'Closes with', elastic: 'Elastic', zip: 'Zip', buttons: 'Button front', bandHeight: 'Waistband height',
+    onlyElastic: 'A tiered skirt has an elastic waist.', onlyPanel: 'A button front needs a straight or A-line skirt.',
+    bandButton: 'One of them sits on the waistband.',
+    cotton: 'Cotton', denim: 'Denim', viscose: 'Viscose', stretchHint: 'Fold 10 cm and pull: if it reaches 13 cm, that is 30 %. Woven fabric has 0 to 5 %.',
+  },
+
   view: {
     label: '3D fitting', fabric: 'Fabric', fit: 'Fit map', body: 'Body only', front: 'Front', side: 'Side', back: 'Back', whole: 'Whole figure', closer: 'Closer',
     drag: 'Drag to turn', tight: 'tight', loose: 'loose', fits: 'on the skin',
@@ -102,6 +128,13 @@ export const en = {
     headTight: (v: Record<string, string>) => `The head will not fit through: the neckline stretches to ${v.opening} cm, the head needs ${v.head} cm. Make the neckline wider or deeper, or add a placket.`,
     flareCapped: (v: Record<string, string>) => `Side seams alone can add ${v.most} cm at the hem at this length. More would need a longer piece or inset panels.`,
     hemNarrow: (v: Record<string, string>) => `The hem is narrow for walking at this length. Add about ${v.need} cm of hem width, or leave a slit open in the side seam.`,
+    hipTight: (v: Record<string, string>) => `The skirt will not go over the hips: its top edge stretches to ${v.opens} cm, the hips need ${v.hip} cm. Choose stretchier fabric or a zip.`,
+    tooWide: (v: Record<string, string>) => `One piece is wider than your fabric (${v.width} cm). Make the skirt at most ${v.max} cm long, or choose a narrower shape or wider fabric.`,
+    skirtNarrow: (v: Record<string, string>) => `The hem is narrow for walking at this length. Add about ${v.need} cm of hem width or a slit of ${v.slit} cm.`,
+    knitFirm: () => 'This fabric stretches, so an elastic waist would do and is easier to sew.',
+    frontTooShort: (v: Record<string, string>) => `The buttons run past the hem. Only ${v.fits_n} fit with this spacing, including the one on the waistband.`,
+    buttonsFar: (v: Record<string, string>) => `The buttons are ${v.gap} cm apart. The front may gape when you sit; one or two more would hold it closed.`,
+    bandNarrow: (v: Record<string, string>) => `The waistband is low for this button. Make it at least ${v.min} cm high.`,
     needsStretch: (v: Record<string, string>) => `This fit needs fabric that stretches at least ${v.need_n} %. Choose stretchier fabric or a looser fit.`,
     lowStretch: () => 'This fabric hardly stretches. This pattern is meant for knits such as jersey.',
     fullBust: (v: Record<string, string>) => `The bust is ${v.diff} cm fuller than the high bust. A bust dart would fit better, but this pattern has none yet. A stretchy jersey helps.`,
@@ -113,12 +146,12 @@ export const en = {
     size: { chest: 'Chest', waist: 'Waist', hip: 'Hips', length: 'Length', sleeve: 'Sleeve', upperArm: 'Sleeve width', cuff: 'Sleeve end', shoulder: 'Shoulder seam', hemWidth: 'Hem, all round' },
     bodyCol: 'Body', shirtCol: 'Garment', allowanceOnly: 'Solid line: cut here. Dashed line: sew here.', sewOnly: 'Lines are sewing lines. Add the seam allowance when you cut.',
   },
-  piece: { front: 'Front', back: 'Back', sleeve: 'Sleeve', neckband: 'Neckband', collar: 'Collar', placket: 'Placket strip', waistband: 'Hem ribbing', cuff: 'Cuff', armband: 'Armhole band' },
+  piece: { front: 'Front', back: 'Back', sleeve: 'Sleeve', neckband: 'Neckband', collar: 'Collar', placket: 'Placket strip', waistband: 'Hem ribbing', cuff: 'Cuff', armband: 'Armhole band', band: 'Waistband', ruffle: 'Ruffle', tier1: 'Tier 1', tier2: 'Tier 2', tier3: 'Tier 3', tier4: 'Tier 4' },
   cloth: { main: 'main fabric', rib: 'ribbing', interfacing: 'interfacing' },
   cut: (n: number, cloth: string, fold: boolean, pair: boolean) => `Cut ${n}× ${cloth}${fold ? ' on the fold' : ''}${pair ? ', mirrored' : ''}`,
   sheet: {
-    fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',
-    edges: { shoulder: 'Shoulder', armhole: 'Armhole', side: 'Side', neckline: 'Neckline', capFront: 'Front armhole', capBack: 'Back armhole', underFront: 'Underarm', underBack: 'Underarm', neck: 'Neckline', placketSide: 'Placket', rib: 'Ribbing' },
+    fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', centreLine: 'Centre front', zipEnd: 'End of zip', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',
+    edges: { shoulder: 'Shoulder', armhole: 'Armhole', side: 'Side', neckline: 'Neckline', capFront: 'Front armhole', capBack: 'Back armhole', underFront: 'Underarm', underBack: 'Underarm', neck: 'Neckline', placketSide: 'Placket', rib: 'Ribbing', waist: 'Waist', centre: 'Centre seam', slit: 'Slit', low: 'Gathered strip', top: 'Gather' },
   },
 
   sew: {
@@ -136,6 +169,19 @@ export const en = {
     list: { no: 'No.', piece: 'Piece', cut: 'Cut' },
     layout: 'Fold both selvedges to the middle, right side in, so that there is a fold on each side. Lay the pieces as shown. Arrows run along the selvedge.',
     layoutOne: 'Fold the fabric lengthwise, right side in. Front and back lie one below the other on the fold, as shown. Arrows run along the selvedge.',
+    skirt: {
+      fabric: (len: string, w: string, cloth: string) => `${len} m ${cloth}, ${w} cm wide`,
+      cloth: { jersey: 'jersey', sweat: 'sweatshirt fabric (French terry or brushed fleece)', cotton: 'cotton (poplin, twill or linen blend)', denim: 'denim', viscose: 'viscose or another flowing woven fabric' },
+      woven: 'Woven fabric. Wash it before cutting: the amount allows for 5 % shrinkage.',
+      elastic: (w: string, l: string) => `Elastic, ${w} wide, ${l} long. Try it round your waist and shorten it until it feels right.`, zip: (l: string) => `Zip, ${l} long, in the colour of the fabric`,
+      interfacing: (n: string) => `Iron-on interfacing for woven fabric, ${n} cm`,
+      needle: { jersey: 'Jersey needle 80/12', sweat: 'Jersey needle 90/14', cotton: 'Universal needle 80/12', denim: 'Jeans needle 100/16', viscose: 'Fine needle 70/10' }, zipFoot: 'Zip foot for the machine',
+      double: 'Fold both selvedges to the middle, right side in, so that there is a fold on each side. Lay the pieces as shown. Arrows run along the selvedge.',
+      single: 'Fold the fabric lengthwise, right side in. Lay the pieces as shown. Arrows run along the selvedge.',
+      open: 'Lay the fabric flat in one layer, right side up. Pieces cut on the fold are drawn whole here: turn the paper over at the fold line. Mirrored pieces are laid with the printed side down.',
+      turned: 'Some pieces lie upside down to save fabric. With a print or pile that has a direction, lay them all the same way up and buy more fabric.',
+      stitch: { sewing: 'Stitch: straight stitch, 2.5 mm long. Finish all raw edges with a zigzag first, otherwise woven fabric frays.', overlocker: 'Stitch: finish all raw edges with the overlocker, without cutting anything off. Then sew with a straight stitch, 2.5 mm long.' },
+    },
     fold: 'fold', lengthUsed: (v: string) => `${v} cm`,
     step: 'Step', stitch: { sewing: 'Stitch: narrow zigzag, 0.5 mm wide and 2.5 mm long. It stretches with the fabric; a straight stitch would snap.', overlocker: 'Stitch: four-thread overlock, differential feed about 1.3. Let the knife trim the allowance to 7 mm.' },
     legend: { right: 'right side', wrong: 'wrong side', sew: 'sew' },
@@ -167,6 +213,33 @@ export const en = {
     buttons: (c: StepContext): StepText => ({ title: 'Buttonholes and buttons', text: [
       `Mark ${c.buttons} vertical ${c.buttons === 1 ? 'buttonhole' : 'buttonholes'} on the upper strip, ${c.buttonhole} long. The first button sits ${c.firstButton} below the neckline${c.buttons > 1 ? `, then one every ${c.buttonGap}` : ''}.`,
       'Sew a test buttonhole on a scrap with interfacing first.', 'Cut the buttonholes open. A pin across the end stops you from cutting too far.', `Close the placket, mark through the holes and sew the ${c.buttonSize} ${c.buttons === 1 ? 'button' : 'buttons'} to the lower strip.`] }),
+    skirtCut: (c: SkirtContext): StepText => ({ title: 'Cut out the fabric', text: ['Lay the pieces on the fabric as in the cutting plan. The arrow on each piece runs parallel to the selvedge.', 'Weigh the pieces down or pin inside the allowance, and cut with a rotary cutter or long scissors.', `Snip every notch 3 mm deep. Two notches mean back, one means front.${c.darts ? ' Mark the tips of the darts with chalk or a pin.' : ''}`, `Seam allowance: ${c.sa}.${c.closing === 'zip' ? ` Centre back: ${c.centreSa}.` : ''} Hem: ${c.hem}.`] }),
+    skirtInterface: (c: SkirtContext): StepText => ({ title: 'Iron on the interfacing', text: ['Iron interfacing to the wrong side of the waistband.', ...(c.closing === 'buttons' ? [`Iron a strip of interfacing, ${c.facing} wide, to the wrong side of both fronts, right beside the fold line towards the raw edge. It carries the buttons.`] : []), 'Fold the waistband lengthwise, wrong sides together, and press. Open it again.'], tip: 'Press down and lift the iron. Let the pieces cool before you move them.' }),
+    darts: (): StepText => ({ title: 'Sew the darts', text: ['Fold each dart right sides together so that its two lines lie on top of each other, and pin.', 'Sew from the waist to the tip. Let the last three stitches run along the fold and do not backstitch there: knot the threads by hand.', 'Press the darts towards the middle.'] }),
+    centreSeams: (c: SkirtContext): StepText => ({ title: 'Sew the centre seams', text: ['Your fabric is not wide enough for these pieces in one part, so front and back have a seam down the middle.', `Lay the two halves right sides together and sew with ${c.sa} allowance. Press the seam open.`] }),
+    zipSeam: (c: SkirtContext): StepText => ({ title: 'Close the centre back', text: ['Lay both back pieces right sides together.', `Sew the centre back from the notch down to the ${c.slitAt === 'back' ? 'top of the slit' : 'hem'}, with ${c.centreSa} allowance. Backstitch at the notch. Above it, the seam stays open for the zip.`, `Press the seam open. Above the notch${c.slitAt === 'back' ? ' and along the slit' : ''}, press the allowances to the wrong side along the seam line too.`] }),
+    skirtSides: (c: SkirtContext): StepText => ({ title: 'Close the sides', text: ['Lay front and back right sides together. Match waist, notches and hem.', `Sew both side seams with ${c.sa} allowance.${c.slitAt === 'side' ? ` Stop ${c.slit} above the hem for the slits.` : ''}`, 'Press the seams open and try the skirt on. Now is the moment to take in the sides.'] }),
+    frontEdge: (c: SkirtContext): StepText => ({ title: 'Fold the front edges', text: ['Turn the raw long edge of each front under by 1 cm and sew it down.', `Fold the front edge to the wrong side along the fold line and press. Two layers, ${c.facing} wide, now lie behind the buttons.`, 'Pin the folded part at the waist.'] }),
+    tierRings: (c: SkirtContext): StepText => ({ title: 'Sew and gather the tiers', text: ['Sew the strips of each tier right sides together into a ring. Press the seams open.', `On the upper edge of every tier except the first, sew two rows of the longest stitch, 4 and 8 mm from the edge. Leave the thread ends long.`, `Mark quarters on both edges. Pull the lower threads until tier 2 is as long as the lower edge of tier 1${c.tiers > 2 ? ', and so on downwards' : ''}.`] }),
+    tierJoin: (c: SkirtContext): StepText => ({ title: 'Join the tiers', text: ['Pin each tier to the one above, right sides together, quarter to quarter. Spread the gathers evenly.', `Sew with ${c.sa} allowance, the gathered side on top. Remove the gathering threads.`, 'Press the allowance upwards. Do not iron the gathers flat.'] }),
+    bandElastic: (c: SkirtContext): StepText => ({ title: 'Sew on the waistband', text: ['Sew the short ends of the waistband right sides together into a ring. On one half leave the seam open between fold line and allowance: this is where the elastic goes in.', `Fold the ring lengthwise, wrong sides together, so that it is ${c.band} high plus allowance, and press. The opening lies inside.`, 'Pin it to the right side of the skirt, raw edges together: seam to centre back, notches to the side seams.', `Sew all layers with ${c.sa} allowance. Press the waistband up and the allowance down.`] }),
+    elastic: (c: SkirtContext): StepText => ({ title: 'Draw in the elastic', text: [`Cut the elastic ${c.elastic} long. Try it round your waist: it should hold without pinching.`, 'Pin a safety pin to one end and push the elastic through the waistband. Take care that it does not twist.', 'Overlap the ends by 1.5 cm and sew them together with a zigzag, back and forth. Close the opening by hand.', 'Spread the fullness evenly. Sew through band and elastic at the side seams so that it cannot roll.'] }),
+    bandZip: (c: SkirtContext): StepText => ({ title: 'Sew on the waistband', text: [`Press one long edge of the waistband ${c.sa} to the wrong side.`, 'Pin the other long edge to the skirt, right sides together: middle to centre front, notches to the side seams. Both ends finish level with the centre back.', `Sew with ${c.sa} allowance. Press band and allowance upwards.`] }),
+    zip: (c: SkirtContext): StepText => ({ title: 'Sew in the zip', text: [`Lay the closed zip (${c.zip}) under the opening at centre back. The top stop sits just below the fold line of the waistband, the lower end at the notch.`, 'Pin so that both folded edges meet over the middle of the teeth.', 'Attach the zip foot. From the right side, sew 7 mm from the edge down one side, across the end and up the other.', 'Fold the waistband to the inside along the fold line. Tuck in the ends beside the zip, let the pressed edge cover the seam, and sew it down by hand or from the right side in the seam.'], tip: 'Open the zip halfway when you come near the slider, with the needle down.' }),
+    bandButtons: (c: SkirtContext): StepText => ({ title: 'Sew on the waistband', text: [`Press one long edge of the waistband ${c.sa} to the wrong side.`, 'Pin the other long edge to the skirt, right sides together: middle to centre back, notches to the side seams. The allowance stands out beyond both front edges.', `Sew with ${c.sa} allowance.`, 'Fold the waistband right sides together at both ends and sew across level with the front edge. Trim the corners, turn the band and press.', 'Let the pressed edge cover the seam inside, and topstitch all round.'] }),
+    ruffleSew: (c: SkirtContext): StepText => ({ title: 'Gather and sew on the ruffle', text: ['Sew the strips right sides together into a ring and press the seams open.', 'On the upper edge, sew two rows of the longest stitch, 4 and 8 mm from the edge. Mark quarters on ruffle and skirt.', 'Pull the lower threads until the ruffle is as long as the lower edge of the skirt. Pin right sides together, quarter to quarter, and spread the gathers.', `Sew with ${c.sa} allowance, the gathered side on top. Press the allowance upwards.`] }),
+    slit: (c: SkirtContext): StepText => ({ title: c.slitAt === 'back' ? 'Finish the slit' : 'Finish the slits', text: ['Press the allowances beside the slit to the wrong side.', `Sew them down 1 cm from the edge, up one side, across above the slit and down the other. The slit is ${c.slit} long.`, 'Backstitch at the top of the slit. This is the point that takes the strain.'] }),
+    skirtHem: (c: SkirtContext): StepText => ({ title: 'Hem the skirt', text: [
+      ...(c.round ? ['Hang the skirt up for a day first. Parts of it are cut on the bias and drop. Then even out the hem, measured up from the floor.'] : []),
+      ...(c.closing === 'buttons' ? ['Open out the folded front edges.'] : []),
+      c.round && !c.knit ? `Turn up ${c.hem} in all: fold the raw edge in to half of it, then fold once more. Press and pin.` : `Turn up ${c.hem}, press and pin.`,
+      c.knit ? 'Sew from the right side with a twin needle, or with a narrow zigzag. The hem has to stretch.' : 'Sew close to the inner edge, or sew the hem by hand with invisible stitches.',
+      ...(c.closing === 'buttons' ? ['Fold the front edges back and sew them down at the hem.'] : []),
+    ], tip: c.round ? 'A curved hem has a little too much fabric. Ease it in with a long stitch beside the edge, or use bias tape.' : undefined }),
+    skirtButtons: (c: SkirtContext): StepText => ({ title: 'Buttonholes and buttons', text: [
+      `The ${c.top} front lies on top, seen by the wearer. It gets the buttonholes: one across on the waistband${c.buttons > 1 ? `, ${c.buttons - 1} upright along the centre front` : ''}. They are ${c.buttonhole} long.`,
+      ...(c.buttons > 1 ? [`The first one below the waistband sits ${c.firstButton} from the seam${c.buttons > 2 ? `, then one every ${c.buttonGap}` : ''}.`] : []),
+      'Sew a test buttonhole on a scrap with interfacing first. Then cut the buttonholes open; a pin across the end stops you from cutting too far.', `Close the front, mark through the holes and sew the ${c.buttonSize} ${c.buttons === 1 ? 'button' : 'buttons'} to the other side.`] }),
     finish: (): StepText => ({ title: 'Done', text: ['Press the whole garment, trim the threads and put it on.', 'Note what you would change, for example "2 cm longer". Enter it here and the next pattern has it built in.'] }),
   },
 

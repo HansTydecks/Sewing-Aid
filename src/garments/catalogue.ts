@@ -1,6 +1,8 @@
+import type { SkirtOptions } from './skirt/options'
 import type { TshirtOptions } from './tshirt'
 
-export interface Entry { en: string; de: string; /** Ready to sew: the settings it starts with. */ preset?: Partial<TshirtOptions> }
+/** Ready to sew when it has a base pattern and the settings it starts with. */
+export type Entry = { en: string; de: string } & ({ base?: undefined; preset?: undefined } | { base: 'tshirt'; preset: Partial<TshirtOptions> } | { base: 'skirt'; preset: Partial<SkirtOptions> })
 export interface Category { en: string; de: string; items: Entry[] }
 
 /** What a garment is made of. Personal settings such as allowances, buttons and fabric width are left alone. */
@@ -43,6 +45,31 @@ const PRESETS: Record<string, Style> = {
   'Beach cover-up': { fit: 'loose', lengthTo: 'thigh', flare: 200, sleeve: 'elbow', neckline: 'v', waistShape: 0, bandCloth: 'self' },
 }
 
+/** The same for skirts. */
+const SKIRT_STYLE = {
+  cloth: 'cotton', stretch: 2, shape: 'aline', closing: 'elastic', fit: 'regular', hipEase: null, lengthTo: 'knee', lengthAdj: 0, flare: 0,
+  shorter: 0, ruffle: 0, tiers: 3, fullness: 50, slit: 0, bandHeight: 35,
+} satisfies Partial<SkirtOptions>
+const KNIT: Partial<SkirtOptions> = { cloth: 'jersey', stretch: 50 }, FLOW: Partial<SkirtOptions> = { cloth: 'viscose', stretch: 3 }
+const SKIRTS: Record<string, Partial<SkirtOptions>> = {
+  Miniskirt: { shape: 'straight', closing: 'zip', lengthTo: 'mini' },
+  'Midi skirt': { ...KNIT, lengthTo: 'midi', flare: 400 },
+  'Maxi skirt': { ...KNIT, lengthTo: 'ankle', flare: 700 },
+  'Pencil skirt': { shape: 'straight', closing: 'zip', fit: 'close', flare: -60, slit: 200 },
+  'A-line skirt': { closing: 'zip', flare: 260 },
+  'Circle skirt': { ...FLOW, shape: 'circle' },
+  'Half-circle skirt': { ...FLOW, shape: 'half', lengthTo: 'midi' },
+  'Tiered skirt': { ...FLOW, shape: 'tiers', lengthTo: 'midi' },
+  'Ruffled skirt': { ...KNIT, flare: 100, ruffle: 180 },
+  'Denim skirt': { cloth: 'denim', closing: 'buttons', flare: 200, bandHeight: 40, buttonSize: 20, buttonCount: 6, buttonGap: null },
+  'Asymmetrical skirt': { ...KNIT, shape: 'half', lengthTo: 'midi', shorter: 250 },
+  'Handkerchief skirt': { ...FLOW, shape: 'square' },
+  Petticoat: { shape: 'tiers', tiers: 2, fullness: 80, bandHeight: 25 },
+  'Half slip': { ...KNIT, shape: 'straight', lengthAdj: -60, bandHeight: 20 },
+  'Tennis skirt': { ...KNIT, shape: 'half', lengthTo: 'mini', lengthAdj: -20, bandHeight: 40 },
+  'Swim skirt': { ...KNIT, stretch: 70, lengthTo: 'mini', lengthAdj: -40, flare: 160, bandHeight: 30 },
+}
+
 /** English | German, one category per line. */
 const SOURCE = `
 Tops and upper-body clothing|Oberteile: T-shirt|T-Shirt; Long-sleeved shirt|Langarmshirt; Polo shirt|Poloshirt; Tank top|Tanktop; Crop top|Bauchfreies Top; Tube top|Schlauchtop; Halter top|Neckholder-Top; Camisole|Trägerhemd; Blouse|Bluse; Button-up shirt|Hemd; Dress shirt|Businesshemd; Flannel shirt|Flanellhemd; Tunic|Tunika; Peasant blouse|Bauernbluse; Wrap top|Wickeltop; Off-the-shoulder top|Schulterfreies Top; Sweatshirt|Sweatshirt; Hoodie|Kapuzenpullover; Pullover|Pullover; Cardigan|Strickjacke; Turtleneck|Rollkragenpullover; Henley shirt|Henley-Shirt; Corset|Korsett; Bustier|Bustier; Bodice|Mieder; Waistcoat|Anzugweste; Vest|Weste; Bolero|Bolero; Shrug|Schulterjäckchen; Bandeau|Bandeau
@@ -66,11 +93,16 @@ Costume and fantasy clothing|Kostüme und Fantasy: Wizard robe|Zauberrobe; Witch
 const two = (s: string) => { const [en, de] = s.split('|').map((x) => x.trim()); return { en, de } }
 export const CATALOGUE: Category[] = SOURCE.trim().split('\n').map((l) => {
   const i = l.indexOf(':')
-  return { ...two(l.slice(0, i)), items: l.slice(i + 1).split(';').map((x) => { const n = two(x); return PRESETS[n.en] ? { ...n, preset: { ...STYLE, ...PRESETS[n.en], garment: n.en } } : n }) }
+  return { ...two(l.slice(0, i)), items: l.slice(i + 1).split(';').map((x): Entry => {
+    const n = two(x)
+    if (PRESETS[n.en]) return { ...n, base: 'tshirt', preset: { ...STYLE, ...PRESETS[n.en], garment: n.en } }
+    return SKIRTS[n.en] ? { ...n, base: 'skirt', preset: { ...SKIRT_STYLE, ...SKIRTS[n.en], garment: n.en } } : n
+  }) }
 })
 
 const READY = new Map(CATALOGUE.flatMap((c) => c.items).filter((i) => i.preset).map((i) => [i.en, i]))
 /** The catalogue entry behind the current settings. */
+export const isReady = (garment: string, base: Entry['base']) => READY.get(garment)?.base === base
 export const entryOf = (garment: string): Entry => READY.get(garment) ?? READY.get('T-shirt')!
 
 const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[-\s]/g, '')

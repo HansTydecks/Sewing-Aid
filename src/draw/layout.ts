@@ -102,7 +102,8 @@ export function sheets(items: Item[], w = 841 - 40, h = 1189 - 70): Placed[][] {
   return out.map((s) => arrange(s, [w], height)?.placed ?? s.map((i) => place(i, 0, 0)))
 }
 
-export interface Cutting { width: number; length: number; single: boolean; placed: { id: string; poly: Pt[]; grain: [Pt, Pt]; at: Pt; flip: boolean; no: number }[] }
+/** open: the fabric lies flat in one layer, for pieces too wide for folded fabric. */
+export interface Cutting { width: number; length: number; single: boolean; open?: boolean; /** Some pieces lie upside down to save fabric. */ turned?: boolean; placed: { id: string; poly: Pt[]; grain: [Pt, Pt]; at: Pt; flip: boolean; no: number }[] }
 /** What goes on the folded fabric. onFold pieces are halves whose x = 0 lies on a fold. */
 export interface Lay { id: string; no: number; poly: Pt[]; grain: [Pt, Pt]; label: Pt; onFold: boolean }
 
@@ -132,4 +133,74 @@ export function cutting(lays: Lay[], width: number): Cutting {
     if (hit) put(l, ...hit)
   }
   return { width: W, length: Math.max(...done.map((d) => d.y1)), single, placed }
+}
+
+/** Pieces to cut: how many, and whether half of them are mirrored. */
+export interface Cut { id: string; no: number; poly: Pt[]; grain: [Pt, Pt]; label: Pt; onFold: boolean; count: number }
+
+const CELL = 10
+/** Packs pieces by their real outlines, so that curved ones fit into each other. Tries one fold, two folds and flat fabric. */
+export function nest(cuts: Cut[], width: number): Cutting {
+  const half = width / 2, wide = (c: Cut) => { const b = bounds(c.poly); return c.onFold ? b.x1 : b.x1 - b.x0 }
+  const size = (c: Cut) => { const b = bounds(c.poly); return (b.x1 - b.x0) * (b.y1 - b.y0) }
+  const sorted = [...cuts].sort((a, b) => size(b) - size(a)), widest = Math.max(...cuts.map(wide))
+  const plans: Cutting[] = []
+  if (widest <= half) plans.push(pack(sorted, half, 'single'), pack(sorted, half, 'double'))
+  // Flat fabric costs more care, so it has to be worth it.
+  if (widest > half || !plans.length) plans.push(pack(sorted, width, 'open'))
+  return plans.reduce((a, b) => (b.length < a.length - 50 ? b : a))
+}
+
+function pack(cuts: Cut[], W: number, how: 'single' | 'double' | 'open'): Cutting {
+  const cols = Math.ceil(W / CELL), taken = new Uint8Array(cols * 1200), placed: Cutting['placed'] = []
+  let length = 0, turned = false
+  for (const c of cuts) {
+    const open = how === 'open', full = open && c.onFold ? [...c.poly, ...[...c.poly].reverse().map((p) => pt(-p.x, p.y))] : c.poly
+    const layers = open ? c.count : c.onFold ? c.count : Math.ceil(c.count / 2)
+    for (let n = 0; n < layers; n++) {
+      let best: { x: number; y: number; poly: Pt[]; m: (p: Pt) => Pt; flip: boolean; down: boolean; cells: [number, number][] } | null = null
+      const fixed = c.onFold && !open
+      for (const [sx, sy] of fixed ? (how === 'double' ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 1], [1, -1]]) : open && !c.onFold ? (n % 2 ? [[-1, 1], [1, -1]] : [[1, 1], [-1, -1]]) : [[1, 1], [-1, -1]]) {
+        const turned = full.map((p) => pt(p.x * sx, p.y * sy)), b = bounds(turned), poly = turned.map((p) => pt(p.x - b.x0, p.y - b.y0)), w = b.x1 - b.x0
+        // Against the far fold a piece does not start on a grid line.
+        const edge = fixed && sx < 0 ? W - w : 0, off = edge % CELL, rim = cells(poly.map((p) => pt(p.x + off, p.y))), tall = Math.ceil((b.y1 - b.y0) / CELL)
+        const xs = fixed ? [Math.floor(edge / CELL)] : Array.from({ length: Math.max(0, Math.floor((W - w) / CELL) + 1) }, (_, i) => i)
+        seek: for (let y = 0; y < 1200 - tall - 2 && (!best || y + tall < best.y + Math.ceil((bounds(best.poly).y1) / CELL)); y++) for (const x of xs) {
+          if (rim.some(([i, j]) => x + i >= 0 && x + i < cols && y + j >= 0 && taken[(y + j) * cols + x + i])) continue
+          const dx = fixed ? edge : x * CELL
+          best = { x: dx, y, poly, flip: sx < 0, down: sy < 0, cells: rim, m: (p) => pt(p.x * sx - b.x0 + dx, p.y * sy - b.y0 + y * CELL) }
+          break seek
+        }
+      }
+      if (!best) continue
+      const { m, x, y } = best, gx = Math.floor(x / CELL + 1e-6)
+      for (const [i, j] of best.cells) if (gx + i >= 0 && gx + i < cols && y + j >= 0) taken[(y + j) * cols + gx + i] = 1
+      const poly = full.map(m)
+      placed.push({ id: c.id, no: c.no, poly, grain: [m(c.grain[0]), m(c.grain[1])], at: m(open && c.onFold ? pt(0, c.label.y) : c.label), flip: best.flip })
+      length = Math.max(length, bounds(poly).y1)
+      turned ||= best.down
+    }
+  }
+  return { width: W, length, single: how === 'single', open: how === 'open', turned, placed }
+}
+
+/** Grid cells that a piece covers, including a narrow margin. */
+function cells(poly: Pt[]): [number, number][] {
+  const b = bounds(poly), out: [number, number][] = []
+  for (let j = 0; j <= Math.floor(b.y1 / CELL); j++) {
+    // Each row of cells is covered wherever the outline passes through it or encloses its middle.
+    const y0 = j * CELL - 2, y1 = (j + 1) * CELL + 2, hits: number[] = []
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], ym = (y0 + y1) / 2
+      if ((p.y - ym) * (q.y - ym) <= 0 && p.y !== q.y) hits.push(p.x + ((ym - p.y) / (q.y - p.y)) * (q.x - p.x))
+      const a = Math.max(y0, Math.min(p.y, q.y)), z = Math.min(y1, Math.max(p.y, q.y))
+      if (a > z) continue
+      const at = (y: number) => (p.y === q.y ? p.x : p.x + ((y - p.y) / (q.y - p.y)) * (q.x - p.x))
+      const [l, r] = (p.y === q.y ? [p.x, q.x] : [at(a), at(z)]).sort((u, v) => u - v)
+      for (let i = Math.floor((l - 2) / CELL); i <= Math.floor((r + 2) / CELL); i++) out.push([i, j])
+    }
+    hits.sort((a, z) => a - z)
+    for (let k = 0; k + 1 < hits.length; k += 2) for (let i = Math.floor(hits[k] / CELL); i <= Math.floor(hits[k + 1] / CELL); i++) out.push([i, j])
+  }
+  return [...new Map(out.map((c) => [c[0] * 4096 + c[1], c])).values()]
 }

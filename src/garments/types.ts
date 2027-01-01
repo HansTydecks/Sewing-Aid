@@ -1,5 +1,7 @@
 import type { Piece } from '../pattern/piece'
-import type { Measurements } from '../body/measurements'
+import type { Cutting } from '../draw/layout'
+import type { Picture } from '../draw/prims'
+import type { StepText } from '../i18n/en'
 
 /** A side of an unfolded panel, e.g. front.armholeR or sleeveL.capBack. */
 export interface SeamSide { panel: string; edge: string; reverse?: boolean }
@@ -18,8 +20,11 @@ export interface Draft {
   finished: Record<string, number>
 }
 
-export interface Garment<O> {
-  id: string
-  defaults: O
-  draft(m: Measurements, o: O): Draft
+export interface Step extends StepText { id: string; picture?: Picture }
+export interface Guide {
+  materials: { text: string; more?: string }[]
+  list: { no: number; name: string; cuts: string[] }[]
+  cutting: { plan: Cutting; picture: Picture; text: string }
+  stitch: string[]
+  steps: Step[]
 }

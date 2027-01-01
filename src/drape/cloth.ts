@@ -27,9 +27,11 @@ export class Cloth {
   gravity = 9.81
   /** How strongly the cloth resists being squashed, compared with being stretched. Knit buckles instead; an interfaced collar does not. */
   push = 0.05
+  /** Vertices that keep their height: the waistband of a skirt. */
+  hold: { v: number; y: number }[] = []
 
   /** rest: flat pattern position of each triangle corner (6 numbers per triangle, metres). */
-  constructor(readonly pos: Float32Array, readonly tris: Uint32Array, rest: Float32Array, readonly fabric: Fabric, soft?: Float32Array, hem?: Uint8Array) {
+  constructor(readonly pos: Float32Array, readonly tris: Uint32Array, rest: Float32Array, readonly fabric: Fabric, soft?: Float32Array, hem?: Uint8Array, gathered = false) {
     this.n = pos.length / 3
     this.prev = Float32Array.from(pos)
     this.vel = new Float32Array(pos.length)
@@ -50,7 +52,7 @@ export class Cloth {
         const from = i < j ? q[k] : q[(k + 1) % 3], to = i < j ? q[(k + 1) % 3] : q[k], far = q[(k + 2) % 3]
         const along = l ? ((far[0] - from[0]) * (to[0] - from[0]) + (far[1] - from[1]) * (to[1] - from[1])) / l : 0
         const opp = { v: o, along, high: l ? (2 * area) / l : 0 }
-        if (e) { e.l += l; e.c++; e.opp.push(opp); e.k = Math.max(e.k, s); e.hem = Math.max(e.hem, h) } else edges.set(key, { l, c: 1, opp: [opp], k: s, hem: h })
+        if (e) { if (gathered) e.l = Math.min(e.l, l); else { e.l += l; e.c++ } e.opp.push(opp); e.k = Math.max(e.k, s); e.hem = Math.max(e.hem, h) } else edges.set(key, { l, c: 1, opp: [opp], k: s, hem: h })
       }
     }
     this.w = Float32Array.from(mass, (m) => 1 / Math.max(m, 1e-7))
@@ -84,6 +86,7 @@ export class Cloth {
       p[i] += dx * c * w[a]; p[i + 1] += dy * c * w[a]; p[i + 2] += dz * c * w[a]
       p[j] -= dx * c * w[b]; p[j + 1] -= dy * c * w[b]; p[j + 2] -= dz * c * w[b]
     }
+    for (const h of this.hold) p[h.v * 3 + 1] += (h.y - p[h.v * 3 + 1]) * 0.5
     this.collide(body)
     const inv = 1 / dt, vmax = 3
     for (let i = 0; i < n * 3; i++) { const v = (p[i] - prev[i]) * inv; vel[i] = v > vmax ? vmax : v < -vmax ? -vmax : v }

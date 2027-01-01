@@ -3,10 +3,10 @@ import { useApp } from '../app/store'
 import { cm } from '../i18n'
 import { Choice, Length, useText } from './controls'
 import { TONES } from './FittingRoom'
-import type { Shirt } from './useShirt'
+import type { Worn } from './useGarment'
 
-export function PersonStep({ shirt, tape, setTape }: { shirt: Shirt; tape: MeasureKey | null; setTape: (k: MeasureKey) => void }) {
-  const { t, lang } = useText(), { setPerson } = useApp.getState(), { person, fit, m } = shirt
+export function PersonStep({ worn, tape, setTape }: { worn: Worn; tape: MeasureKey | null; setTape: (k: MeasureKey) => void }) {
+  const { t, lang } = useText(), { setPerson } = useApp.getState(), { person, fit, m } = worn
   const guess = estimate(person.figure, person.required)
   const field = (k: MeasureKey) => {
     const required = (REQUIRED as readonly string[]).includes(k), own = person.measured[k as keyof typeof person.measured], [min, max] = LIMITS[k]

@@ -5,14 +5,14 @@ import { toSvg } from '../draw/prims'
 import type { PieceId } from '../pattern/piece'
 import { cm } from '../i18n'
 import { useText } from './controls'
-import { Checks } from './ShirtStep'
-import type { Shirt } from './useShirt'
+import { Checks } from './design'
+import type { Worn } from './useGarment'
 
 export type Focus = PieceId | 'all'
 export const today = (lang: string) => new Date().toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB')
 
-export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }: { shirt: Shirt; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
-  const { t, lang } = useText(), P = t.pattern, { draft, m } = shirt, f = draft.finished
+export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }: { worn: Worn; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
+  const { t, lang } = useText(), P = t.pattern, { draft, m } = worn, f = draft.finished
   const body: Record<string, number> = { chest: m.chest, waist: m.waist, hip: m.hip, upperArm: m.upperArm }
   return (
     <>
@@ -26,7 +26,7 @@ export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }
       </div>
       <label className="check"><input type="checkbox" checked={allowance} onChange={(e) => setAllowance(e.target.checked)} /><span>{P.allowance}</span></label>
       <p className="hint">{allowance ? P.allowanceOnly : P.sewOnly}</p>
-      <Checks shirt={shirt} />
+      <Checks draft={worn.draft} />
       <table className="sizes">
         <caption>{P.sizes} ({t.cm})</caption>
         <thead><tr><td /><th scope="col">{P.bodyCol}</th><th scope="col">{P.shirtCol}</th></tr></thead>
@@ -39,8 +39,8 @@ export function PatternPanel({ shirt, focus, setFocus, allowance, setAllowance }
 }
 
 const PAD = 50
-export function PatternSheet({ shirt, focus, setFocus, allowance }: { shirt: Shirt; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean }) {
-  const { t, lang } = useText(), { draft, person } = shirt
+export function PatternSheet({ worn, focus, setFocus, allowance }: { worn: Worn; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean }) {
+  const { t, lang } = useText(), { draft, person } = worn
   const [wide, setWide] = useState(() => matchMedia('(min-width: 900px)').matches)
   useEffect(() => { const q = matchMedia('(min-width: 900px)'), f = () => setWide(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f) }, [])
   const view = useMemo(() => {

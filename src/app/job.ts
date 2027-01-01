@@ -9,7 +9,7 @@ export type Answer =
   | { id: number; kind: 'drape'; draped: Draped; final: boolean }
   | { id: number; kind: 'error'; message: string }
 
-/** The heavy part of a fitting: shape the body, then sew and drape the shirt on it. */
+/** The heavy part of a fitting: shape the body, then sew and drape the garment on it. */
 export function runJob(d: BodyData, job: Job, answer: (a: Answer) => void) {
   const body = job.body ?? solveBody(d, job.m)
   if (!job.body) answer({ id: job.id, kind: 'body', body, layer: baseLayer(d, job.m.figure).edge })

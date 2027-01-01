@@ -1,5 +1,5 @@
 import type { Edge } from '../pattern/piece'
-import { lerp, type Pt } from '../pattern/geom'
+import { dist, lerp, type Pt } from '../pattern/geom'
 import type { Seam } from '../garments/types'
 import { landmark, type BodyData } from '../body/mesh'
 import type { Body } from '../body/solve'
@@ -7,6 +7,7 @@ import { perimeter, trunkLoop } from '../body/tape'
 import { Cloth, type Fabric } from './cloth'
 import { withCollar } from './collar'
 import { standUp, withRoll } from './roll'
+import { lowerBody, placeSkirt, type SkirtPlace } from './skirt'
 import { locate, meshPanels, type PanelMesh } from './mesh'
 import { BodyField, vertexNormals } from './sdf'
 
@@ -28,6 +29,8 @@ export interface DrapeInput {
   /** The neckband stands up round the neck: firm enough not to collapse. */
   stand: boolean
   collar: { edges: Edge[]; height: number } | null
+  /** Hangs from the waist instead of the shoulders. */
+  skirt?: SkirtPlace
 }
 
 /** A draped garment ready to draw. One vertex per panel vertex, so each panel keeps its own pattern coordinates. */
@@ -68,7 +71,7 @@ function seamPairs(panels: PanelMesh[], seams: Seam[]) {
   return pairs
 }
 
-function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft, hemDepth, stand }: DrapeInput): Welded {
+function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft, hemDepth, stand, skirt }: DrapeInput): Welded {
   const off = offsets(panels), total = panels.reduce((s, p) => s + p.points.length, 0)
   const parent = Uint32Array.from({ length: total }, (_, i) => i)
   const find = (i: number) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i }
@@ -80,11 +83,14 @@ function weld(panels: PanelMesh[], pairs: { a: number; b: number }[], { bandSoft
     // The turned-up hem is two layers: heavier, and it resists curling.
     const h = Object.entries(p.edges).filter(([k]) => k.startsWith('hem')).flatMap(([, v]) => v.map((q) => p.points[q].y))
     const from = h.length ? Math.min(...h) - hemDepth : Infinity
+    // On a skirt the hem is often curved, so there its distance counts instead of its height.
+    const rim = skirt ? Object.entries(p.edges).filter(([k]) => k.startsWith('hem')).flatMap(([, v]) => v.map((q) => p.points[q])) : []
+    const near = (q: Pt) => rim.some((v) => Math.abs(v.x - q.x) < hemDepth && dist(v, q) < hemDepth)
     p.tris.forEach((t) => {
-    hem.push(stand && p.name === 'neckband' ? 1 : (p.points[t[0]].y + p.points[t[1]].y + p.points[t[2]].y) / 3 > from ? 1 : 0)
+    hem.push(skirt ? +t.every((v) => near(p.points[v])) : stand && p.name === 'neckband' ? 1 : (p.points[t[0]].y + p.points[t[1]].y + p.points[t[2]].y) / 3 > from ? 1 : 0)
     tris.push(...t.map((v) => map[off[i] + v]))
     for (const v of t) rest.push(p.points[v].x / 1000, p.points[v].y / 1000)
-    soft.push(stand && p.name === 'neckband' ? 1 : isBand(p.name) ? bandSoft : 1)
+    soft.push(stand && p.name === 'neckband' ? 1 : isBand(p.name) || p.name === 'band' ? bandSoft : 1)
     })
   })
   return { map, count: ids.size, tris: Uint32Array.from(tris), rest: Float32Array.from(rest), soft: Float32Array.from(soft), hem: Uint8Array.from(hem) }
@@ -221,16 +227,25 @@ export const QUALITY: Quality = { coarse: 24, fine: 12 }
 export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: Draped) => void, quality = QUALITY): Draped {
   const metres = Float32Array.from(body.positions, (v) => v / 1000)
   const longest = Math.max(...Object.entries(input.shell).filter(([k]) => k === 'front' || k === 'back').flatMap(([, e]) => e.flatMap((x) => x.pts.map((p) => p.y))))
-  const field = BodyField.build(metres, d.triangles, d.vertices, Math.max(0, Math.min(body.levels.hip / 1000 - 0.32, (body.levels.nape + input.nape - longest) / 1000 - 0.12)))
-  const fabric: Fabric = { weight: input.weight, stiffness: 100 * (30 / Math.max(8, input.stretch)), bend: BEND * input.body }
+  const field = input.skirt ? lowerBody(d, body, Math.max(0.03, body.levels.waist / 1000 - lowest(input) - 0.1)) : BodyField.build(metres, d.triangles, d.vertices, Math.max(0, Math.min(body.levels.hip / 1000 - 0.32, (body.levels.nape + input.nape - longest) / 1000 - 0.12)))
+  const fabric: Fabric = { weight: input.weight, stiffness: input.skirt?.loose ? 340 * input.weight : 100 * (30 / Math.max(8, input.stretch)), bend: BEND * input.body }
 
   // ---- Sew with a coarse mesh
   const A = meshPanels(input.shell, input.seams, quality.coarse), pa = seamPairs(A, input.seams)
   const loose = weld(A, [], input)
-  const sew = new Cloth(place(A, pa, input, d, body, field), loose.tris, loose.rest, fabric, loose.soft, loose.hem)
+  const sew = new Cloth(input.skirt ? placeSkirt(A, input.skirt, body, field) : place(A, pa, input, d, body, field), loose.tris, loose.rest, fabric, loose.soft, loose.hem)
+  // A waistband stays at the waist while everything else moves.
+  const held = (panels: PanelMesh[], map: Uint32Array) => {
+    const i = input.skirt ? panels.findIndex((p) => p.name === 'band') : -1
+    return i < 0 ? [] : panels[i].points.map((q, v) => ({ v: map[offsets(panels)[i] + v], y: (body.levels.waist - q.y) / 1000 }))
+  }
+  sew.hold = held(A, loose.map)
   sew.seams = pa
   const start = Float32Array.from(pa, ({ a, b }) => Math.hypot(...[0, 1, 2].map((k) => sew.pos[a * 3 + k] - sew.pos[b * 3 + k])))
   sew.damping = 12; sew.gravity = 1; sew.friction = 0.02
+  // However firm a cloth is against pulling, it gives way at once when it is pushed together.
+  const push = input.skirt ? Math.min(0.05, 4 / fabric.stiffness) : sew.push
+  sew.push = push
   let steps = 0
   const closing = 160
   for (let i = 0; i < closing + 60; i++) {
@@ -239,27 +254,37 @@ export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: 
     sew.step(1 / 400, field, 0.9); steps++
   }
   const wa = weld(A, pa, input)
-  const rough = new Cloth(merge(sew.pos, wa), wa.tris, wa.rest, fabric, wa.soft, wa.hem)
+  const rough = new Cloth(merge(sew.pos, wa), wa.tris, wa.rest, fabric, wa.soft, wa.hem, !!input.skirt)
+  rough.push = push
+  rough.hold = held(A, wa.map)
   // The cloth is light and hangs slowly: with full gravity the solver would let it sag several percent, which real jersey does not.
   rough.damping = 4; rough.gravity = HANG
   for (let i = 0; i < 260; i++) { rough.step(1 / 400, field); steps++ }
   onStage?.(finish(A, wa, rough, field, steps))
 
   // ---- Carry the shape over to a fine mesh and let it settle
-  const B = meshPanels(input.shell, input.seams, quality.fine), pb = seamPairs(B, input.seams), wb = weld(B, pb, input)
+  // A wide skirt is a lot of cloth: its mesh is a little coarser, so that it does not take much longer.
+  const cloth = A.reduce((s, p) => s + p.tris.reduce((q, [a, b, c]) => q + Math.abs((p.points[b].x - p.points[a].x) * (p.points[c].y - p.points[a].y) - (p.points[c].x - p.points[a].x) * (p.points[b].y - p.points[a].y)) / 2, 0), 0)
+  const B = meshPanels(input.shell, input.seams, input.skirt ? Math.max(quality.fine, Math.sqrt(cloth / 0.866 / 14000)) : quality.fine), pb = seamPairs(B, input.seams), wb = weld(B, pb, input)
   const off = offsets(A), spread = new Float32Array(B.reduce((s, p) => s + p.points.length, 0) * 3)
   let o = 0
   B.forEach((p, i) => locate(A[i], p.points).forEach(({ tri, w }) => {
     for (let k = 0; k < 3; k++) spread[o * 3 + k] = tri.reduce((s, v, c) => s + w[c] * rough.pos[wa.map[off[i] + v] * 3 + k], 0)
     o++
   }))
-  const fine = new Cloth(merge(spread, wb), wb.tris, wb.rest, fabric, wb.soft, wb.hem)
+  const fine = new Cloth(merge(spread, wb), wb.tris, wb.rest, fabric, wb.soft, wb.hem, !!input.skirt)
+  fine.push = push
+  fine.hold = held(B, wb.map)
   fine.damping = 6; fine.gravity = HANG
-  for (let i = 0; i < 420; i++) { if (i === 250) fine.damping = 14; fine.step(1 / 600, field); steps++ }
+  const settle = input.skirt ? 560 : 420
+  for (let i = 0; i < settle; i++) { if (i === 250) fine.damping = 14; if (i === settle - 90 && input.skirt) fine.damping = 40; fine.step(1 / 600, field); steps++ }
   const shirt = finish(B, wb, fine, field, steps)
   if (input.stand) standUp(shirt, field)
   return input.collar ? withCollar(shirt, input.collar, field) : input.roll ? withRoll(shirt, input.roll) : shirt
 }
+
+/** How far a skirt reaches below the waist, in metres. */
+const lowest = (i: DrapeInput) => Math.max(...Object.entries(i.skirt!.wrap).flatMap(([k, w]) => i.shell[k].flatMap((e) => e.pts.map((p) => (w.kind === 'round' ? Math.hypot(p.x, p.y) - w.r : w.from + p.y))))) / 1000
 
 function merge(pos: Float32Array, w: Welded): Float32Array {
   const out = new Float32Array(w.count * 3), n = new Uint16Array(w.count)

@@ -5,16 +5,16 @@ import { useApp } from '../app/store'
 import { toSvg, type Picture } from '../draw/prims'
 import * as files from '../export/files'
 import { entryOf } from '../garments/catalogue'
-import { buildGuide } from '../garments/tshirt/guide'
+import { guideOf } from '../garments'
 import { Choice, Length, useText } from './controls'
 import { today } from './PatternStep'
-import { Checks } from './ShirtStep'
-import type { Shirt } from './useShirt'
+import { Checks } from './design'
+import type { Worn } from './useGarment'
 
 const pdf = (d: jsPDF) => d.output('blob')
 
-export function SewPanel({ shirt, allowance }: { shirt: Shirt; allowance: boolean }) {
-  const { t, lang } = useText(), S = t.sew, { draft, m, person } = shirt, name = entryOf(draft.options.garment)[lang], { set } = useApp.getState()
+export function SewPanel({ worn, allowance }: { worn: Worn; allowance: boolean }) {
+  const { t, lang } = useText(), S = t.sew, { draft, m, person } = worn, name = entryOf(draft.options.garment)[lang], { set } = useApp.getState()
   const machine = useApp((s) => s.machine), paper = useApp((s) => s.paper), fabricWidth = useApp((s) => s.fabricWidth)
   const [making, setMaking] = useState(''), [note, setNote] = useState('')
   const job = useMemo((): files.Job => ({ t, lang, draft, m, name, owner: person.name, date: today(lang), paper, machine, fabricWidth, allowance }), [t, lang, draft, m, name, person.name, paper, machine, fabricWidth, allowance])
@@ -31,7 +31,7 @@ export function SewPanel({ shirt, allowance }: { shirt: Shirt; allowance: boolea
   return (
     <>
       <h1>{S.title}</h1>
-      {blocked && <div className="stop"><p>{S.errorsFirst}</p><Checks shirt={shirt} /></div>}
+      {blocked && <div className="stop"><p>{S.errorsFirst}</p><Checks draft={worn.draft} /></div>}
       <Choice label={S.machine} value={machine} onChange={(machine) => set({ machine })} options={[{ id: 'sewing', name: S.sewing }, { id: 'overlocker', name: S.overlocker }]} />
       <Choice label={S.paper} value={paper} onChange={(paper) => set({ paper })} options={[{ id: 'a4', name: S.a4 }, { id: 'letter', name: S.letter }]} />
       <Length label={S.fabricWidth} value={fabricWidth * 10} min={900} max={2200} step={50} onChange={(v) => set({ fabricWidth: v / 10 })} />
@@ -51,9 +51,9 @@ export function SewPanel({ shirt, allowance }: { shirt: Shirt; allowance: boolea
 
 const Drawing = ({ p, label }: { p: Picture; label: string }) => <svg className="drawing" viewBox={`0 0 ${p.w} ${p.h}`} role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: toSvg(p.prims, undefined, 'Figtree Variable, Helvetica, sans-serif') }} />
 
-export function Guide({ shirt }: { shirt: Shirt }) {
+export function Guide({ worn }: { worn: Worn }) {
   const { t, lang } = useText(), S = t.sew, machine = useApp((s) => s.machine), width = useApp((s) => s.fabricWidth)
-  const g = useMemo(() => buildGuide(shirt.draft, t, lang, machine, width), [shirt.draft, t, lang, machine, width])
+  const g = useMemo(() => guideOf(worn.draft, t, lang, machine, width), [worn.draft, t, lang, machine, width])
   return (
     <article className="guide">
       <section>

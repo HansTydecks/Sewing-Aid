@@ -102,9 +102,11 @@ export class Stage {
   }
 
   private zoomed = true
-  private targetY() { return this.height * (this.zoomed ? 0.68 : 0.5) }
+  /** Whether the closer view shows the lower half of the body, for skirts. */
+  low = false
+  private targetY() { return this.height * (this.zoomed ? (this.low ? 0.36 : 0.68) : 0.5) }
 
-  /** Turns the camera to a named view; zoomed frames the upper body. */
+  /** Turns the camera to a named view; zoomed frames the half of the body that the garment covers. */
   look(view: 'front' | 'side' | 'back', animate = true, zoomed = this.zoomed) {
     this.zoomed = zoomed
     const angle = { front: 0.32, side: Math.PI / 2, back: Math.PI - 0.25 }[view]

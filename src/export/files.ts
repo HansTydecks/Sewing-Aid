@@ -4,12 +4,11 @@ import { REQUIRED, type Measurements } from '../body/measurements'
 import { sheets, tile, type Item, type Placed, type Tiled } from '../draw/layout'
 import { drawPiece } from '../draw/piece'
 import { PALETTE, toSvg, type Prim, type Tone } from '../draw/prims'
-import type { TshirtDraft } from '../garments/tshirt'
-import { buildGuide } from '../garments/tshirt/guide'
+import { guideOf, type AnyDraft } from '../garments'
 import { cm, type Dict } from '../i18n'
 import { pt } from '../pattern/geom'
 
-export interface Job { /** What the garment is called, in the reader's language. */ name: string; t: Dict; lang: Lang; draft: TshirtDraft; m: Measurements; owner: string; date: string; paper: Paper; machine: Machine; fabricWidth: number; allowance: boolean }
+export interface Job { /** What the garment is called, in the reader's language. */ name: string; t: Dict; lang: Lang; draft: AnyDraft; m: Measurements; owner: string; date: string; paper: Paper; machine: Machine; fabricWidth: number; allowance: boolean }
 
 const PAPER: Record<Paper, [number, number]> = { a4: [210, 297], letter: [215.9, 279.4] }
 const MARGIN = 10
@@ -160,7 +159,7 @@ export function makeSvg(j: Job): string {
 
 export async function makeGuide(j: Job): Promise<jsPDF> {
   const { jsPDF } = await import('jspdf'), { t } = j, [pw, ph] = PAPER[j.paper], L = 16, R = pw - 16, bottom = ph - 18
-  const doc = new jsPDF({ unit: 'mm', format: [pw, ph], compress: true }), g = buildGuide(j.draft, t, j.lang, j.machine, j.fabricWidth)
+  const doc = new jsPDF({ unit: 'mm', format: [pw, ph], compress: true }), g = guideOf(j.draft, t, j.lang, j.machine, j.fabricWidth)
   doc.setProperties({ title: `${plain(j.name)}: ${plain(t.pdf.guideTitle)}` })
   let y = 24
   const split = (s: string, w: number, size: number, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size * PT); return doc.splitTextToSize(plain(s), w) as string[] }

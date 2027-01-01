@@ -6,9 +6,9 @@ import { Modal, useText } from './controls'
 const all = CATALOGUE.flatMap((c) => c.items), ready = all.filter((i) => i.preset).length
 
 export function Catalogue({ onClose }: { onClose: () => void }) {
-  const { t, lang } = useText(), C = t.catalogue, current = useApp((s) => s.shirt.garment), [q, setQ] = useState('')
+  const { t, lang } = useText(), C = t.catalogue, current = useApp((s) => (s.base === 'skirt' ? s.skirt : s.shirt).garment), [q, setQ] = useState('')
   const found = useMemo(() => search(q), [q])
-  const use = (e: Entry) => { useApp.getState().setShirt(e.preset!); onClose() }
+  const use = (e: Entry) => { useApp.getState().choose(e); onClose() }
   return (
     <Modal title={C.title} onClose={onClose} wide>
       <p className="lead">{C.intro} {C.count(ready, all.length)}.</p>

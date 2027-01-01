@@ -6,16 +6,9 @@ import type { StepContext, StepText } from '../../i18n/en'
 import { bounds, pt } from '../../pattern/geom'
 import { cutLine, type Cloth, type Piece } from '../../pattern/piece'
 import type { TshirtDraft } from './draft'
+import { cuttingPicture } from '../drawing'
+import type { Guide, Step } from '../types'
 import { pictures } from './pictures'
-
-export interface Step extends StepText { id: string; picture?: Picture }
-export interface Guide {
-  materials: { text: string; more?: string }[]
-  list: { no: number; name: string; cuts: string[] }[]
-  cutting: { plan: Cutting; picture: Picture; text: string }
-  stitch: string[]
-  steps: Step[]
-}
 
 const SHRINK = 1.05
 export const fabricLength = (c: Cutting) => Math.ceil(((c.length + 30) * SHRINK) / 100) * 100
@@ -39,7 +32,7 @@ export function buildGuide(d: TshirtDraft, t: Dict, lang: Lang, machine: Machine
     bodyRib: len(o.hemRib), sleeveRib: len(o.cuffRib), armBand: len(d.finished.armBand),
   }
   const G = t.guide, steps: Step[] = [], add = (id: string, s: StepText, picture?: Picture) => steps.push({ id, ...s, picture })
-  const plan = cutting(lays(d.pieces), fabricWidth * 10), plan_ = pictures.cutting(plan, (id) => t.piece[id as Piece['id']], t.sew.fold)
+  const plan = cutting(lays(d.pieces), fabricWidth * 10), plan_ = cuttingPicture(plan, (id) => t.piece[id as Piece['id']], t.sew.fold)
 
   add('prepare', G.prepare())
   add('cut', G.cut(c))

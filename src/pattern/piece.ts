@@ -10,13 +10,15 @@ export interface Edge {
   hem?: boolean
 }
 
-export interface Notch { edge: string; at: number; double?: boolean }
+export interface Notch { edge: string; at: number; double?: boolean; /** Written beside it. */ note?: 'zip' }
 export type Mark =
   | { kind: 'button'; at: Pt; d: number }
   | { kind: 'buttonhole'; at: Pt; len: number; vertical: boolean }
+  /** Two lines that are sewn together, down to the tip. */
+  | { kind: 'dart'; a: Pt; tip: Pt; b: Pt }
   | { kind: 'line'; from: Pt; to: Pt; label?: string }
 
-export type PieceId = 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband'
+export type PieceId = 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband' | 'band' | 'ruffle' | 'tier1' | 'tier2' | 'tier3' | 'tier4'
 export type Cloth = 'main' | 'rib' | 'interfacing'
 
 export interface Piece {
@@ -31,6 +33,8 @@ export interface Piece {
   notches: Notch[]
   marks: Mark[]
   labelAt: Pt
+  /** Its upper edge is gathered onto a shorter one. */
+  gathered?: boolean
 }
 
 export const edge = (p: Piece, name: string): Edge => {
@@ -115,12 +119,12 @@ function dedupe(pts: Pt[]): Pt[] {
 }
 
 /** Position and outward direction of each notch on the stitching line. */
-export function notchMarks(p: Piece): { at: Pt; out: Pt; sa: number; double: boolean }[] {
+export function notchMarks(p: Piece): { at: Pt; out: Pt; sa: number; double: boolean; note?: 'zip' }[] {
   const sign = area(outline(p)) > 0 ? 1 : -1
   return p.notches.map((n) => {
     const e = edge(p, n.edge)
     const { p: at, t } = along(e.pts, n.at)
-    return { at, out: pt(t.y * sign, -t.x * sign), sa: e.sa, double: !!n.double }
+    return { at, out: pt(t.y * sign, -t.x * sign), sa: e.sa, double: !!n.double, note: n.note }
   })
 }
 

@@ -208,7 +208,7 @@ dialog::backdrop { background: rgb(5 25 21 / .6); }
   .panel { overflow: visible; padding: 20px 16px 0; }
   .next { margin-inline: -16px; padding-inline: 16px; }
   .view { overflow: visible; }
-  [data-step='person'] .view, [data-step='shirt'] .view { position: sticky; top: 0; z-index: 2; height: 46vh; height: 46svh; }
+  [data-step='person'] .view, [data-step='design'] .view { position: sticky; top: 0; z-index: 2; height: 46vh; height: 46svh; }
   .top { top: 8px; } .bottom { bottom: 8px; } .over { left: 8px; right: 8px; gap: 6px; }
   .room .choice span { min-height: 38px; padding-inline: 10px; font-size: 14px; }
   .room .chip { min-height: 44px; padding-inline: 10px; font-size: 14px; }
