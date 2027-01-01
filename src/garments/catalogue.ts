@@ -1,9 +1,11 @@
 import { isStyle } from './lingerie/draft'
+import type { KitOptions } from './kit/options'
+import { KIT } from './kit/presets'
 import type { SkirtOptions } from './skirt/options'
 import type { TshirtOptions } from './tshirt'
 
 /** Ready to sew when it has a base pattern and the settings it starts with. Lingerie shares the place of the knit top, but has its own pattern and measurements. */
-export type Entry = { en: string; de: string; lingerie?: boolean } & ({ base?: undefined; preset?: undefined } | { base: 'tshirt'; preset: Partial<TshirtOptions> } | { base: 'skirt'; preset: Partial<SkirtOptions> })
+export type Entry = { en: string; de: string; lingerie?: boolean } & ({ base?: undefined; preset?: undefined } | { base: 'tshirt'; preset: Partial<TshirtOptions> } | { base: 'skirt'; preset: Partial<SkirtOptions> } | { base: 'kit'; preset: Partial<KitOptions> })
 export interface Category { en: string; de: string; items: Entry[] }
 
 /** What a garment is made of. Personal settings such as allowances, buttons and fabric width are left alone. */
@@ -98,6 +100,7 @@ export const CATALOGUE: Category[] = SOURCE.trim().split('\n').map((l) => {
     const n = two(x)
     if (isStyle(n.en)) return { ...n, lingerie: true, base: 'tshirt', preset: { garment: n.en } }
     if (PRESETS[n.en]) return { ...n, base: 'tshirt', preset: { ...STYLE, ...PRESETS[n.en], garment: n.en } }
+    if (KIT[n.en]) return { ...n, base: 'kit', preset: { ...KIT[n.en], garment: n.en } }
     return SKIRTS[n.en] ? { ...n, base: 'skirt', preset: { ...SKIRT_STYLE, ...SKIRTS[n.en], garment: n.en } } : n
   }) }
 })

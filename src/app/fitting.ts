@@ -2,6 +2,7 @@ import { loadBody, type BodyData } from '../body/mesh'
 import type { Measurements } from '../body/measurements'
 import type { Body } from '../body/solve'
 import type { DrapeInput, Draped } from '../drape/drape'
+import { NOTHING, type KitInput } from '../drape/kit'
 import { drapeOf, type Drapable } from '../garments'
 import { runJob, type Answer, type Job } from './job'
 
@@ -14,7 +15,7 @@ export interface FittingState {
   failed: 'load' | 'fit' | null
 }
 
-const shapeKey = (i: DrapeInput) => JSON.stringify(i, (k, v) => (k === 'sa' ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v))
+const shapeKey = (i: DrapeInput | KitInput) => JSON.stringify(i, (k, v) => (k === 'sa' ? undefined : typeof v === 'number' ? Math.round(v * 100) / 100 : v))
 
 /** Keeps the 3D fitting up to date. New requests replace running ones; the last result stays on show meanwhile. */
 export class Fitting {
@@ -54,7 +55,8 @@ export class Fitting {
     if (!input && known) {
       this.stop()
       this.running = ''
-      return this.set({ garment: null, busy: false, failed: null })
+      // Hats, belts and tight garments are laid directly on the figure, without draping.
+      return this.set({ garment: w.draft?.base === 'kit' ? { draped: NOTHING, draft: w.draft, key } : null, busy: false, failed: null })
     }
     if (w.draft && this.state.garment?.key === key) {
       // Only colours, buttons or allowances changed: the drape is still right.
@@ -75,7 +77,7 @@ export class Fitting {
         if (this.bodies.size > 12) this.bodies.delete(this.bodies.keys().next().value!)
         // A garment draped on another body would not match the new one.
         if (!input) { this.working = false; this.running = '' }
-        this.set({ body, garment: null, busy: input ? 'garment' : false })
+        this.set({ body, garment: !input && w.draft?.base === 'kit' ? { draped: NOTHING, draft: w.draft, key } : null, busy: input ? 'garment' : false })
       } else if (a.kind === 'drape') {
         // The first rough shape is only worth showing when there is nothing better on screen.
         if (w.draft && (a.final || !this.state.garment)) this.set({ garment: { draped: a.draped, draft: w.draft, key: a.final ? key : '' } })

@@ -13,7 +13,11 @@ export const num = (lang: Lang, v: number, digits = 1) =>
 export const signed = (lang: Lang, mm: number) => (mm > 0 ? '+' : mm < 0 ? '−' : '±') + cm(lang, Math.abs(mm))
 
 /** Values of a check for its sentence: lengths in cm; names ending in _n are plain numbers. */
-export function checkText(t: Dict, lang: Lang, c: { id: string; values?: Record<string, number> }): string {
+/** Picks the language of a text that carries both, and writes its lengths. */
+export const said = (lang: Lang, s: readonly [string, string]) => s[lang === 'de' ? 1 : 0].replace(/⟦(-?[\d.]+)⟧/g, (_, v) => `${cm(lang, Number(v))} cm`)
+
+export function checkText(t: Dict, lang: Lang, c: { id: string; values?: Record<string, number>; say?: readonly [string, string] }): string {
+  if (c.say) return said(lang, c.say)
   const v: Record<string, string> = {}
   for (const k in c.values) { v[k] = cm(lang, c.values[k]); v[k + '_n'] = num(lang, Math.ceil(c.values[k]), 0) }
   return (t.checks[c.id as 'headTight'])(v)

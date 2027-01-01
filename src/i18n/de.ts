@@ -127,7 +127,7 @@ export const de: Dict = {
     bodyCol: 'Körper', shirtCol: 'Fertig', allowanceOnly: 'Durchgezogene Linie: hier schneiden. Gestrichelte Linie: hier nähen.', sewOnly: 'Die Linien sind Nahtlinien. Gib beim Zuschneiden die Nahtzugabe dazu.',
   },
   piece: { innerCup: 'Innenkörbchen', outerCup: 'Außenkörbchen', gusset: 'Zwickel', front: 'Vorderteil', back: 'Rückenteil', sleeve: 'Ärmel', neckband: 'Halsbündchen', collar: 'Kragen', placket: 'Blende der Knopfleiste', waistband: 'Saumbündchen', cuff: 'Ärmelbündchen', armband: 'Armlochbündchen', band: 'Bund', ruffle: 'Volant', tier1: 'Stufe 1', tier2: 'Stufe 2', tier3: 'Stufe 3', tier4: 'Stufe 4' },
-  cloth: { lining: 'Baumwolljersey', main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline' },
+  cloth: { lining: 'Baumwolljersey', main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline', wadding: 'Volumenvlies', contrast: 'Zweitstoff', inner: 'Futterstoff' },
   cut: (n, cloth, fold, pair) => `${n}× ${cloth}${fold ? ' im Stoffbruch' : ''}${pair ? ', gegengleich' : ''} zuschneiden`,
   sheet: {
     fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', centreLine: 'Vordere Mitte', zipEnd: 'Ende Reißverschluss', bound: '6 mm nur an Nähten', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',

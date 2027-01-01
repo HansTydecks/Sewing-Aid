@@ -10,8 +10,8 @@ import { BodyField } from './sdf'
 export interface SkirtPlace { wrap: Record<string, Wrap>; /** Number of folds to start with, per metre of surplus width. */ folds: number; /** Wide enough to hang in folds: nothing pulls on the cloth but its own weight, and a softer cloth settles into them calmly. */ loose: boolean }
 
 /** The body without its arms, from the ankles to a little above the waist: all that a skirt can touch. */
-export function lowerBody(d: BodyData, body: Body, floor: number): BodyField {
-  const p = Float32Array.from(body.positions, (v) => v / 1000), top = body.levels.waist / 1000 + 0.14
+export function lowerBody(d: BodyData, body: Body, floor: number, reach = body.levels.waist / 1000 + 0.14): BodyField {
+  const p = Float32Array.from(body.positions, (v) => v / 1000), top = reach
   const E = landmark(d, p, 'l-elbow'), W = landmark(d, p, 'l-hand'), leg = landmark(d, p, 'l-upper-leg')
   const tip = W.map((v, k) => v + (v - E[k]) * 0.9), arm = (x: number, y: number, z: number) => {
     const q = [Math.abs(x), y, z], dir = tip.map((v, k) => v - E[k]), l = dir.reduce((s, v) => s + v * v, 0)
@@ -88,8 +88,8 @@ function ring(oval: { a: number; z: number; b: number }, girth: number, give: nu
 }
 
 /** Puts skirt panels round waist and legs, already hanging in folds, so that only little has to move while sewing. */
-export function placeSkirt(panels: PanelMesh[], s: SkirtPlace, body: Body, field: BodyField): Float32Array {
-  const waist = body.levels.waist / 1000, total = panels.reduce((n, p) => n + p.points.length, 0), pos = new Float32Array(total * 3)
+export function placeSkirt(panels: PanelMesh[], s: SkirtPlace, body: Body, field: BodyField, waist = body.levels.waist / 1000): Float32Array {
+  const total = panels.reduce((n, p) => n + p.points.length, 0), pos = new Float32Array(total * 3)
   const oval = sections(field, waist + 0.1, field.min[1] + 0.02), rings = new Map<string, Float32Array>()
   const hips = (() => { let w = 0; for (let y = waist; y > waist - 0.35; y -= 0.02) { const r = oval(y); w = Math.max(w, 2 * Math.PI * Math.sqrt((r.a * r.a + r.b * r.b) / 2)) } return w })()
   let widest = 0
@@ -108,7 +108,7 @@ export function placeSkirt(panels: PanelMesh[], s: SkirtPlace, body: Body, field
       else if (w.kind === 'round') { const r = Math.hypot(q.x, q.y); down = r - w.r; share = Math.atan2(q.x, q.y) / w.angle; girth = 4 * w.angle * r }
       else { const h = half!(q.y); down = w.from + q.y; share = q.x / h; girth = 4 * h }
       // The band goes once round and starts at centre front. Front and back each cover half a turn.
-      const turn = !w ? share / 2 : p.name.includes('back') ? 0.5 - share / 4 : share / 4
+      const turn = !w ? share / 2 : /back/i.test(p.name) ? 0.5 - share / 4 : share / 4
       const y = waist - down / 1000, step = Math.round(down / 10), key = step + '|' + Math.round(girth / 10)
       let r = rings.get(key)
       if (!r) rings.set(key, (r = ring(oval(y), girth / 1000, hips * 1.06 + Math.max(0, down / 1000 - 0.1) * 0.55, folds)))

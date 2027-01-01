@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { sheets } from '../draw/layout'
 import { drawPiece } from '../draw/piece'
 import { toSvg } from '../draw/prims'
-import type { PieceId } from '../pattern/piece'
+import { pieceName, type PieceId } from '../pattern/piece'
 import { cm } from '../i18n'
 import { useText } from './controls'
 import { Checks } from './design'
@@ -22,7 +22,7 @@ export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }:
       <div className="field">
         <div className="pieces">
           <button type="button" className="chip" aria-pressed={focus === 'all'} onClick={() => setFocus('all')}>{P.all}</button>
-          {draft.pieces.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={focus === p.id} onClick={() => setFocus(p.id)}>{p.no} {t.piece[p.id]}</button>)}
+          {draft.pieces.map((p) => <button key={p.id} type="button" className="chip" aria-pressed={focus === p.id} onClick={() => setFocus(p.id)}>{p.no} {pieceName(p, t.piece, lang)}</button>)}
         </div>
       </div>
       <label className="check"><input type="checkbox" checked={allowance} onChange={(e) => setAllowance(e.target.checked)} /><span>{P.allowance}</span></label>
@@ -54,7 +54,7 @@ export function PatternSheet({ worn, focus, setFocus, allowance }: { worn: Worn;
   }, [draft, focus, allowance, t, lang, person.name, wide])
   return (
     <section className="mat" aria-label={t.pattern.title}>
-      <svg viewBox={`${-PAD} ${-PAD} ${view.w} ${view.h}`} role="img" aria-label={draft.pieces.map((p) => t.piece[p.id]).join(', ')}>
+      <svg viewBox={`${-PAD} ${-PAD} ${view.w} ${view.h}`} role="img" aria-label={draft.pieces.map((p) => pieceName(p, t.piece, lang)).join(', ')}>
         <defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0H0V50" className="gridline" /></pattern></defs>
         <rect x={-4000} y={-4000} width={9000} height={9000} fill="url(#grid)" />
         {view.placed.map((p) => <g key={p.id} className="piece" onClick={() => setFocus(focus === 'all' ? p.id as PieceId : 'all')} dangerouslySetInnerHTML={{ __html: toSvg(p.prims, undefined, 'Figtree Variable, Helvetica, sans-serif') }} />)}

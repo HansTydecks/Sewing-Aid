@@ -59,12 +59,12 @@ export function ButtonSettings({ o, buttons, max, set, hint, spaced = 1, childre
   )
 }
 
-export function Colours({ trim, buttons }: { trim?: boolean; buttons: boolean }) {
+export function Colours({ trim, buttons }: { trim?: boolean | string; buttons: boolean }) {
   const S = useText().t.shirt, look = useApp((s) => s.look), { set } = useApp.getState(), same = look.trim === look.fabric
   return (
     <>
       <Colour label={S.colour} value={look.fabric} onChange={(c) => set({ look: { ...look, fabric: c, trim: same ? c : look.trim } })} />
-      {trim && <Colour label={S.trim} value={look.trim} onChange={(c) => set({ look: { ...look, trim: c } })} same={{ name: S.sameColour, on: same, set: () => set({ look: { ...look, trim: look.fabric } }) }} />}
+      {trim && <Colour label={trim === true ? S.trim : trim} value={look.trim} onChange={(c) => set({ look: { ...look, trim: c } })} same={{ name: S.sameColour, on: same, set: () => set({ look: { ...look, trim: look.fabric } }) }} />}
       {buttons && <Colour label={S.button} value={look.button} onChange={(c) => set({ look: { ...look, button: c } })} presets={['#f4efe3', '#1d2430', '#7b4b2a', '#b9bec1', '#e9544a', '#2f5fa8']} />}
     </>
   )

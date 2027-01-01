@@ -4,6 +4,10 @@ import type { Drapable } from '../garments'
 import type { SkirtDraft } from '../garments/skirt/draft'
 import { isKnit } from '../garments/skirt/options'
 import type { TshirtDraft } from '../garments/tshirt/draft'
+import type { KitDraft, Tint } from '../garments/kit/build'
+import { CLOTHS } from '../garments/kit/options'
+import type { BodyShape } from './bodyShape'
+import { dress, isRib, trimmed } from './kitView'
 
 export type ViewMode = 'fabric' | 'fit'
 export interface GarmentColors { fabric: string; trim: string; button: string; thread: string }
@@ -21,7 +25,7 @@ export function fitValue(strain: number, gap: number, stretch: number): number {
 type Point = (x: number, y: number, lift: number) => { p: THREE.Vector3; n: THREE.Vector3 }
 
 /** Edges that are sewn to something; the others are hems and openings. */
-const SEWN = { tshirt: /^(shoulder|side|armhole|cap|under|front|back|neckline|rib|join)/, skirt: /^(waist|side|centre|dart|low|top|end|f\d|b\d)/ }
+const SEWN = { tshirt: /^(shoulder|side|armhole|cap|under|front|back|neckline|rib|join)/, skirt: /^(waist|side|centre|dart|low|top|end|f\d|b\d)/, kit: /^(shoulder|side|armhole|cap|under|neckline|rib|join|waist|inner|crotch|centre|low|top|end|front|back|fR|fL|bR|bL)/ }
 
 /** The cloth is drawn a little in front of the body; what is sewn onto it has to come before the cloth, or it vanishes from afar. */
 const nearer = (units: number) => ({ polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -units })
@@ -30,30 +34,38 @@ const nearer = (units: number) => ({ polygonOffset: true, polygonOffsetFactor: 0
 export class GarmentView {
   readonly group = new THREE.Group()
   private mat = new THREE.MeshStandardMaterial({ roughness: 0.92, side: THREE.DoubleSide, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -400 })
+  /** The same cloth for sheets that are cut out of a larger shape. */
+  private cutMat = this.mat.clone()
   private uniforms = { uFit: { value: 0 }, uThread: { value: new THREE.Color() }, uHem: { value: 25 }, uWeave: { value: 0 } }
 
   constructor() {
     const u = this.uniforms
-    this.mat.onBeforeCompile = (s) => {
+    for (const mat of [this.mat, this.cutMat]) mat.onBeforeCompile = (s) => {
+      const cut = mat === this.cutMat
       Object.assign(s.uniforms, u)
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aLine; attribute vec2 aCloth; attribute float aRib; varying vec4 vLine; varying vec2 vCloth; varying float vRib;`)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLine = aLine; vCloth = aCloth; vRib = aRib;')
+        attribute vec4 aLine; attribute vec2 aCloth; attribute float aRib; varying vec4 vLine; varying vec2 vCloth; varying float vRib;${cut ? ' attribute float aCut; varying float vCut;' : ''}`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLine = aLine; vCloth = aCloth; vRib = aRib;' + (cut ? ' vCut = aCut;' : ''))
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uFit; uniform vec3 uThread; uniform float uHem; uniform float uWeave; varying vec4 vLine; varying vec2 vCloth; varying float vRib;
+        uniform float uFit; uniform vec3 uThread; uniform float uHem; uniform float uWeave; varying vec4 vLine; varying vec2 vCloth; varying float vRib;${cut ? ' varying float vCut;' : ''}
         float stitch(float d, float at, float run) {
           float w = max(0.45, fwidth(d) * 0.6), line = 1.0 - smoothstep(w, w * 1.9, abs(d - at));
           float dash = smoothstep(0.18, 0.3, abs(fract(run / 3.2) - 0.5) * 2.0), fine = clamp(1.6 - fwidth(run) * 0.9, 0.0, 1.0);
           return line * mix(0.62, dash, fine);
         }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
+        ${cut ? 'if (vCut < 0.0) discard;' : ''}
         {
           float px = max(fwidth(vCloth.x), fwidth(vCloth.y));
           // Knit rows, only where the screen is fine enough to show them.
           float knit = clamp(1.4 - px * 1.6, 0.0, 1.0) * (1.0 - vRib) * (1.0 - step(0.5, uWeave));
           diffuseColor.rgb *= 1.0 - knit * 0.10 * (0.5 + 0.5 * sin(vCloth.x * 4.2 + 1.4 * abs(sin(vCloth.y * 2.6))));
           // Denim shows its diagonal weave.
-          diffuseColor.rgb *= 1.0 - step(1.5, uWeave) * clamp(1.5 - px * 1.3, 0.0, 1.0) * 0.16 * (0.5 + 0.5 * sin((vCloth.x + vCloth.y) * 3.4));
+          diffuseColor.rgb *= 1.0 - step(1.5, uWeave) * (1.0 - step(2.5, uWeave)) * clamp(1.5 - px * 1.3, 0.0, 1.0) * 0.16 * (0.5 + 0.5 * sin((vCloth.x + vCloth.y) * 3.4));
+          // Quilting in diamonds, and the soft surface of towelling and fleece.
+          vec2 q = vec2(vCloth.x + vCloth.y, vCloth.x - vCloth.y) / 78.0, e = abs(fract(q) - 0.5);
+          diffuseColor.rgb *= 1.0 - step(2.5, uWeave) * (1.0 - step(3.5, uWeave)) * 0.34 * (1.0 - smoothstep(0.0, 0.09, 0.5 - max(e.x, e.y)));
+          diffuseColor.rgb *= 1.0 - step(3.5, uWeave) * clamp(1.5 - px * 0.9, 0.0, 1.0) * 0.16 * (0.5 + 0.5 * sin(vCloth.x * 2.7 + sin(vCloth.y * 1.9) * 2.0) * sin(vCloth.y * 2.3 + sin(vCloth.x * 1.3)));
           float rib = vRib * clamp(2.2 - fwidth(vCloth.x) * 1.1, 0.0, 1.0);
           diffuseColor.rgb *= 1.0 - rib * 0.22 * smoothstep(-0.2, 0.9, sin(vCloth.x * 2.1));
           float seam = 1.0 - smoothstep(0.3, 1.5 + px, min(vLine.x, vLine.w));
@@ -65,11 +77,12 @@ export class GarmentView {
         }`)
     }
     this.mat.customProgramCacheKey = () => 'garment'
+    this.cutMat.customProgramCacheKey = () => 'garment-cut'
   }
 
   private drawn = new WeakMap<Draped, Float32Array>()
 
-  update(d: Draped, draft: Drapable, look: GarmentColors, mode: ViewMode) {
+  update(d: Draped, draft: Drapable, look: GarmentColors, mode: ViewMode, body?: BodyShape) {
     // Collar and placket are built onto the shirt, so the map has nothing to say about them: plain grey.
     const colors = mode === 'fit' ? { ...look, trim: '#9aa5a0', button: '#dfe4e1', thread: '#4c5652' } : look
     this.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
@@ -79,7 +92,8 @@ export class GarmentView {
     const stops = FIT_STOPS.map((s) => ({ at: s.at, c: new THREE.Color(s.color) }))
     for (const p of d.panels) {
       const band = /^(neckband|waistband|cuff|armband|roll)/.test(p.name), added = p.name === 'collar' || p.name === 'roll'
-      const isTrim = draft.base === 'tshirt' && ((band && draft.options.bandCloth === 'rib') || p.name === 'collar')
+      const isTrim = draft.base === 'kit' ? trimmed(draft, p.name) : draft.base === 'tshirt' && ((band && draft.options.bandCloth === 'rib') || p.name === 'collar')
+      const ribbed = draft.base === 'kit' && isRib(draft, p.name)
       for (let i = p.start; i < p.start + p.count; i++) {
         if (mode === 'fit' && !added) {
           const v = fitValue(d.strain[i], d.gap[i], band ? 120 : draft.options.stretch)
@@ -87,7 +101,7 @@ export class GarmentView {
           c.copy(a.c).lerp(b.c, (v - a.at) / (b.at - a.at))
         } else c.copy(isTrim || (added && mode === 'fit') ? trim : main)
         color.set([c.r, c.g, c.b], i * 3)
-        rib[i] = isTrim && band ? 1 : 0
+        rib[i] = draft.base === 'kit' ? (ribbed ? 1 : 0) : isTrim && band ? 1 : 0
       }
       if (!known) this.lines(d, p, line, draft)
     }
@@ -105,7 +119,15 @@ export class GarmentView {
     this.uniforms.uHem.value = draft.options.hemDepth
     const mesh = new THREE.Mesh(g, this.mat)
     mesh.castShadow = mesh.receiveShadow = true
-    this.group.add(mesh)
+    if (d.triangles.length) this.group.add(mesh)
+    if (draft.base === 'kit') {
+      const c = CLOTHS[draft.options.cloth]
+      this.uniforms.uWeave.value = c.look
+      for (const m of [this.mat, this.cutMat]) { m.roughness = c.rough; m.opacity = draft.options.cloth === 'tulle' ? 0.45 : 1; m.transparent = m.opacity < 1; m.depthWrite = !m.transparent }
+      if (body) this.kit(d, draft, colors, body, mode)
+      return
+    }
+    for (const m of [this.mat, this.cutMat]) { m.roughness = 0.92; m.opacity = 1; m.transparent = false; m.depthWrite = true }
     this.uniforms.uWeave.value = draft.base === 'tshirt' || isKnit(draft.options.cloth) ? 0 : draft.options.cloth === 'denim' ? 2 : 1
     if (draft.base === 'skirt') this.skirt(d, draft, colors)
     else if (draft.options.placket) this.placket(d, draft, colors)
@@ -123,7 +145,7 @@ export class GarmentView {
       return best
     }
     const E = Object.entries(d.edges).filter(([k]) => k.startsWith(p.name + '.')).map(([k, v]) => [k.slice(p.name.length + 1), v] as const)
-    const sewn = E.filter(([k]) => SEWN[draft.base].test(k)), down = sewn.filter(([k]) => /^(side|under|centre|dart|end)/.test(k)), across = sewn.filter((e) => !down.includes(e))
+    const sewn = E.filter(([k]) => SEWN[draft.base].test(k)), down = sewn.filter(([k]) => /^(side|under|centre|dart|end|inner|crotch)/.test(k)), across = sewn.filter((e) => !down.includes(e))
     const hem = E.filter(([k]) => /^hem/.test(k)), neck = E.filter(([k]) => /^neckline/.test(k)), slit = E.filter(([k]) => /^slit/.test(k))
     // The zip lies under the upper part of the centre back.
     const zip = draft.base === 'skirt' && draft.zip ? E.filter(([k]) => /^centre/.test(k)).map(([, v]) => v.filter((i) => d.uv[i * 2 + 1] < draft.zip - draft.options.bandHeight)) : []
@@ -136,6 +158,17 @@ export class GarmentView {
       if (zip.length) out[i * 4 + 2] = Math.min(out[i * 4 + 2], ...zip.map((v) => near(v, i) - 3))
       if (p.name === 'collar') out[i * 4 + 2] = Math.min(...E.filter(([k]) => /^(outer|point)/.test(k)).map(([, v]) => near(v, i)))
     }
+  }
+
+  private kit(d: Draped, draft: KitDraft, colors: GarmentColors, body: BodyShape, mode: ViewMode) {
+    const main = new THREE.Color(mode === 'fit' ? '#dcd8cf' : colors.fabric), trim = new THREE.Color(colors.trim), dark = main.clone().multiplyScalar(0.45)
+    // Trimmings in the colour of the cloth are drawn a shade deeper, otherwise nobody could see them.
+    if (trim.equals(main)) trim.multiplyScalar(0.86)
+    const light = main.clone().lerp(new THREE.Color('#ffffff'), 0.35), tints: Record<Tint, THREE.Color> = { main, trim, dark, lining: light }
+    dress(this.group, {
+      cloth: this.cutMat, metal: new THREE.MeshStandardMaterial({ color: '#b4b9bc', roughness: 0.35, metalness: 0.5, ...nearer(700) }), tint: (t) => tints[t], surface: (n) => this.surface(d, n),
+      buttons: (list, size, slot, lift) => this.buttons(list, size, slot, lift, colors),
+    }, d, draft, body)
   }
 
   /** The buttoned placket lies on the front, with the buttons on centre front. */

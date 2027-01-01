@@ -18,6 +18,7 @@ export interface Saved {
   base: Base
   shirt: Options['tshirt']
   skirt: Options['skirt']
+  kit: Options['kit']
   look: Look
   lang: Lang
   machine: Machine
@@ -30,6 +31,7 @@ interface State extends Saved {
   set: (p: Partial<Saved & { step: Step }>) => void
   setShirt: (p: Partial<Options['tshirt']>) => void
   setSkirt: (p: Partial<Options['skirt']>) => void
+  setKit: (p: Partial<Options['kit']>) => void
   /** Starts a garment from the catalogue with its own settings. */
   choose: (e: Entry) => void
   setPerson: (p: Partial<Person>) => void
@@ -89,7 +91,7 @@ function load(): { saved: Saved; works: boolean } {
     works,
     saved: {
       people, lang, current: people.some((p) => p.id === raw.current) ? raw.current! : people[0].id,
-      base: pick<Base>(raw.base, ['tshirt', 'skirt'], 'tshirt'), shirt: readOptions('tshirt', raw.shirt), skirt: readOptions('skirt', raw.skirt),
+      base: pick<Base>(raw.base, ['tshirt', 'skirt', 'kit'], 'tshirt'), shirt: readOptions('tshirt', raw.shirt), skirt: readOptions('skirt', raw.skirt), kit: readOptions('kit', raw.kit),
       look: { fabric: colour(raw.look?.fabric, '#e9544a'), trim: colour(raw.look?.trim, '#e9544a'), button: colour(raw.look?.button, '#f4efe3') },
       machine: pick<Machine>(raw.machine, ['sewing', 'overlocker'], 'sewing'),
       paper: pick<Paper>(raw.paper, ['a4', 'letter'], 'a4'),
@@ -106,7 +108,8 @@ export const useApp = create<State>((set) => ({
   set: (p) => set(p),
   setShirt: (p) => set((s) => ({ shirt: { ...s.shirt, ...p } })),
   setSkirt: (p) => set((s) => ({ skirt: { ...s.skirt, ...p } })),
-  choose: (e) => set((s) => e.base === 'skirt' ? { base: 'skirt', skirt: { ...s.skirt, ...e.preset } } : e.base === 'tshirt' ? { base: 'tshirt', shirt: { ...s.shirt, ...e.preset } } : s),
+  setKit: (p) => set((s) => ({ kit: { ...s.kit, ...p } })),
+  choose: (e) => set((s) => e.base === 'kit' ? { base: 'kit', kit: { ...BASES.kit.defaults, ...e.preset } } : e.base === 'skirt' ? { base: 'skirt', skirt: { ...s.skirt, ...e.preset } } : e.base === 'tshirt' ? { base: 'tshirt', shirt: { ...s.shirt, ...e.preset } } : s),
   setPerson: (p) => set((s) => ({ people: s.people.map((q) => (q.id === s.current ? { ...q, ...p } : q)) })),
   addPerson: (p) => set((s) => ({ people: [...s.people, p], current: p.id })),
   removePerson: (id) => set((s) => {
@@ -119,8 +122,8 @@ let timer = 0
 useApp.subscribe((s) => {
   clearTimeout(timer)
   timer = window.setTimeout(() => {
-    const { people, current, base, shirt, skirt, look, lang, machine, paper, fabricWidth } = s
-    try { localStorage.setItem(KEY, JSON.stringify({ people, current, base, shirt, skirt, look, lang, machine, paper, fabricWidth })) }
+    const { people, current, base, shirt, skirt, kit, look, lang, machine, paper, fabricWidth } = s
+    try { localStorage.setItem(KEY, JSON.stringify({ people, current, base, shirt, skirt, kit, look, lang, machine, paper, fabricWidth })) }
     catch { if (s.storageWorks) useApp.setState({ storageWorks: false }) }
   }, 200)
 })

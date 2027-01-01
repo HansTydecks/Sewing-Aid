@@ -12,6 +12,14 @@ function orders<T>(a: T[]): T[][] {
   return a.length < 2 ? [a] : a.flatMap((x, i) => orders([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r]))
 }
 
+/** With many pieces not every order can be tried: the largest first, then a few shuffles that are always the same. */
+function someOrders(size: { w: number; h: number }[], n: number): number[][] {
+  const big = size.map((_, i) => i).sort((a, b) => size[b].w * size[b].h - size[a].w * size[a].h), tall = size.map((_, i) => i).sort((a, b) => size[b].h - size[a].h), out = [big, tall]
+  let seed = 7
+  while (out.length < n) { const a = [...big]; for (let i = a.length - 1; i > 0; i--) { seed = (seed * 1103515245 + 12345) % 2147483648; const j = Math.max(0, i - (seed % 4)); [a[i], a[j]] = [a[j], a[i]] } out.push(a) }
+  return out
+}
+
 /** Lowest free spot for each box in turn, against the boxes already placed. */
 function settle(sizes: { w: number; h: number }[], width: number): { x: number; y: number }[] | null {
   const done: { x: number; y: number; w: number; h: number }[] = []
@@ -36,10 +44,11 @@ function arrange(items: Item[], widths: number[], cost: (p: Placed[], width: num
   let best: { placed: Placed[]; width: number } | null = null, low = Infinity
   const size = items.map((i) => ({ w: i.box.x1 - i.box.x0, h: i.box.y1 - i.box.y0 }))
   const turnable = items.map((i, k) => (i.turn ? k : -1)).filter((k) => k >= 0)
-  const perms = orders(items.map((_, i) => i).slice(1)).map((r) => [0, ...r]).slice(0, 130)
+  const many = items.length > 7, perms = many ? someOrders(size, 8) : orders(items.map((_, i) => i).slice(1)).map((r) => [0, ...r]).slice(0, 130)
+  // Likewise for the quarter turns: as drawn, all turned, or every wide strip upright.
+  const turns = many ? [new Set<number>(), new Set(turnable), new Set(turnable.filter((i) => size[i].w > size[i].h))] : Array.from({ length: 1 << turnable.length }, (_, mask) => new Set(turnable.filter((_, b) => mask & (1 << b))))
   let pick: { order: number[]; turned: Set<number>; at: { x: number; y: number }[]; width: number } | null = null
-  for (const width of widths) for (const order of perms) for (let mask = 0; mask < 1 << turnable.length; mask++) {
-    const turned = new Set(turnable.filter((_, b) => mask & (1 << b)))
+  for (const width of widths) for (const order of perms) for (const turned of turns) {
     const s = order.map((i) => (turned.has(i) ? { w: size[i].h, h: size[i].w } : size[i]))
     const at = settle(s, width)
     if (!at) continue

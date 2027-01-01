@@ -26,7 +26,7 @@ function lays(pieces: Piece[]): Lay[] {
 export function buildGuide(d: TshirtDraft | LingerieDraft, t: Dict, lang: Lang, machine: Machine, fabricWidth: number): Guide {
   if ('cups' in d) {
     const plan = cutting(lays(d.pieces), fabricWidth * 10)
-    return lingerieGuide(d, t, lang, machine, plan, cuttingPicture(plan, id => t.piece[id as Piece['id']], t.sew.fold), fabricLength(plan))
+    return lingerieGuide(d, t, lang, machine, plan, cuttingPicture(plan, id => t.piece[id as 'front'], t.sew.fold), fabricLength(plan))
   }
   const o = d.options, bare = o.sleeve === 'none', len = (mm: number, digits = 1) => `${cm(lang, mm, digits)} cm`, over = machine === 'overlocker'
   const gap = d.buttons.length > 1 ? d.buttons[1] - d.buttons[0] : 0
@@ -38,7 +38,7 @@ export function buildGuide(d: TshirtDraft | LingerieDraft, t: Dict, lang: Lang, 
     bodyRib: len(o.hemRib), sleeveRib: len(o.cuffRib), armBand: len(d.finished.armBand),
   }
   const G = t.guide, steps: Step[] = [], add = (id: string, s: StepText, picture?: Picture) => steps.push({ id, ...s, picture })
-  const plan = cutting(lays(d.pieces), fabricWidth * 10), plan_ = cuttingPicture(plan, (id) => t.piece[id as Piece['id']], t.sew.fold)
+  const plan = cutting(lays(d.pieces), fabricWidth * 10), plan_ = cuttingPicture(plan, (id) => t.piece[id as 'front'], t.sew.fold)
 
   add('prepare', G.prepare())
   add('cut', G.cut(c))
@@ -82,7 +82,7 @@ export function buildGuide(d: TshirtDraft | LingerieDraft, t: Dict, lang: Lang, 
 
   return {
     materials, steps, stitch: [S.stitch[machine]],
-    list: d.pieces.map((p) => ({ no: p.no, name: t.piece[p.id], cuts: p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth as Cloth], !!p.fold, !!q.pair)) })),
+    list: d.pieces.map((p) => ({ no: p.no, name: t.piece[p.id as 'front'], cuts: p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth as Cloth], !!p.fold, !!q.pair)) })),
     cutting: { plan, picture: plan_, text: plan.single ? S.layoutOne : S.layout },
   }
 }

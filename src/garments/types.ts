@@ -11,6 +11,8 @@ export interface Check {
   id: string
   level: 'error' | 'warn' | 'info'
   values?: Record<string, number>
+  /** The sentence itself, English and German, where the dictionaries have none. Lengths stand as ⟦mm⟧. */
+  say?: readonly [string, string]
 }
 
 export interface Draft {

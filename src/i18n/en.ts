@@ -151,7 +151,7 @@ export const en = {
     bodyCol: 'Body', shirtCol: 'Garment', allowanceOnly: 'Solid line: cut here. Dashed line: sew here.', sewOnly: 'Lines are sewing lines. Add the seam allowance when you cut.',
   },
   piece: { innerCup: 'Inner cup', outerCup: 'Outer cup', gusset: 'Gusset', front: 'Front', back: 'Back', sleeve: 'Sleeve', neckband: 'Neckband', collar: 'Collar', placket: 'Placket strip', waistband: 'Hem ribbing', cuff: 'Cuff', armband: 'Armhole band', band: 'Waistband', ruffle: 'Ruffle', tier1: 'Tier 1', tier2: 'Tier 2', tier3: 'Tier 3', tier4: 'Tier 4' },
-  cloth: { lining: 'cotton lining', main: 'main fabric', rib: 'ribbing', interfacing: 'interfacing' },
+  cloth: { lining: 'cotton lining', main: 'main fabric', rib: 'ribbing', interfacing: 'interfacing', wadding: 'wadding', contrast: 'second fabric', inner: 'lining fabric' },
   cut: (n: number, cloth: string, fold: boolean, pair: boolean) => `Cut ${n}× ${cloth}${fold ? ' on the fold' : ''}${pair ? ', mirrored' : ''}`,
   sheet: {
     fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', centreLine: 'Centre front', zipEnd: 'End of zip', bound: '6 mm at seams only', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',

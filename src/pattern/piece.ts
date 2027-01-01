@@ -18,8 +18,10 @@ export type Mark =
   | { kind: 'dart'; a: Pt; tip: Pt; b: Pt }
   | { kind: 'line'; from: Pt; to: Pt; label?: string }
 
-export type PieceId = 'innerCup' | 'outerCup' | 'gusset' | 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband' | 'band' | 'ruffle' | 'tier1' | 'tier2' | 'tier3' | 'tier4'
-export type Cloth = 'lining' | 'main' | 'rib' | 'interfacing'
+/** Known names have a translation in the dictionaries; pieces of the construction kit bring their own. */
+export type KnownPiece = 'innerCup' | 'outerCup' | 'gusset' | 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband' | 'band' | 'ruffle' | 'tier1' | 'tier2' | 'tier3' | 'tier4'
+export type PieceId = KnownPiece | (string & {})
+export type Cloth = 'lining' | 'main' | 'rib' | 'interfacing' | 'wadding' | 'contrast' | 'inner'
 
 export interface Piece {
   id: PieceId
@@ -35,7 +37,11 @@ export interface Piece {
   labelAt: Pt
   /** Its upper edge is gathered onto a shorter one. */
   gathered?: boolean
+  /** English and German name, where the dictionaries have none. */
+  name?: readonly [string, string]
 }
+
+export const pieceName = (p: Pick<Piece, 'id' | 'name'>, known: Record<KnownPiece, string>, lang: 'en' | 'de'): string => p.name?.[lang === 'de' ? 1 : 0] ?? known[p.id as KnownPiece] ?? p.id
 
 export const edge = (p: Piece, name: string): Edge => {
   const e = p.edges.find((x) => x.name === name)

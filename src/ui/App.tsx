@@ -9,6 +9,7 @@ import { People } from './People'
 import { PersonStep } from './PersonStep'
 import { Guide, SewPanel } from './SewStep'
 import { ShirtStep } from './ShirtStep'
+import { KitStep } from './KitStep'
 import { SkirtStep } from './SkirtStep'
 import { useGarment } from './useGarment'
 
@@ -40,7 +41,7 @@ export function App() {
         </div>
         <div className="panel" ref={panel}>
           {step === 'person' && <PersonStep worn={worn} tape={tape} setTape={setTape} />}
-          {step === 'design' && (worn.draft.base === 'skirt' ? <SkirtStep draft={worn.draft} m={worn.m} /> : <ShirtStep draft={worn.draft} m={worn.m} />)}
+          {step === 'design' && (worn.draft.base === 'kit' ? <KitStep draft={worn.draft} /> : worn.draft.base === 'skirt' ? <SkirtStep draft={worn.draft} m={worn.m} /> : <ShirtStep draft={worn.draft} m={worn.m} />)}
           {step === 'pattern' && <PatternPanel {...{ worn, focus, setFocus: show, allowance, setAllowance }} />}
           {step === 'sew' && <SewPanel worn={worn} allowance={allowance} />}
           {next && <div className="next"><button type="button" className="main" onClick={() => go(next)}>{t.next[step]}</button></div>}

@@ -61,7 +61,7 @@ export function buildSkirtGuide(d: SkirtDraft, t: Dict, lang: Lang, machine: Mac
 
   return {
     materials, steps, stitch: [knit ? S.stitch[machine] : K.stitch[machine]],
-    list: d.pieces.map((p) => ({ no: p.no, name: t.piece[p.id], cuts: p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth as Cloth], !!p.fold, !!q.pair)) })),
+    list: d.pieces.map((p) => ({ no: p.no, name: t.piece[p.id as 'front'], cuts: p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth as Cloth], !!p.fold, !!q.pair)) })),
     cutting: { plan, picture: cutting, text: [plan.open ? K.open : plan.single ? K.single : K.double, ...(plan.turned ? [K.turned] : [])].join(' ') },
   }
 }

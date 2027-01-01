@@ -29,6 +29,8 @@ export class Cloth {
   push = 0.05
   /** Vertices that keep their height: the waistband of a skirt. */
   hold: { v: number; y: number }[] = []
+  /** Which half of the body a vertex belongs to (1, -1, or 0 for the middle), so that two trouser legs stay apart. */
+  half: Int8Array | null = null
 
   /** rest: flat pattern position of each triangle corner (6 numbers per triangle, metres). */
   constructor(readonly pos: Float32Array, readonly tris: Uint32Array, rest: Float32Array, readonly fabric: Fabric, soft?: Float32Array, hem?: Uint8Array, gathered = false) {
@@ -87,6 +89,7 @@ export class Cloth {
       p[j] -= dx * c * w[b]; p[j + 1] -= dy * c * w[b]; p[j + 2] -= dz * c * w[b]
     }
     for (const h of this.hold) p[h.v * 3 + 1] += (h.y - p[h.v * 3 + 1]) * 0.5
+    if (this.half) for (let v = 0; v < n; v++) { const h = this.half[v]; if (h && w[v] && p[v * 3] * h < 0.0015) p[v * 3] = 0.0015 * h }
     this.collide(body)
     const inv = 1 / dt, vmax = 3
     for (let i = 0; i < n * 3; i++) { const v = (p[i] - prev[i]) * inv; vel[i] = v > vmax ? vmax : v < -vmax ? -vmax : v }

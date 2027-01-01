@@ -2,7 +2,7 @@ import { cm, type Dict } from '../i18n'
 import type { Lang } from '../app/store'
 import { add, along, area, length, lineX, mul, pt, sub, unit, type Box, type Pt } from '../pattern/geom'
 import { bounds } from '../pattern/geom'
-import { cutLine, notchMarks, outline, type Piece } from '../pattern/piece'
+import { cutLine, notchMarks, outline, pieceName, type Piece } from '../pattern/piece'
 import { textWidth, wrap, type Prim } from './prims'
 
 export interface PieceContext {
@@ -98,19 +98,19 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
   }
 
   if (c.brief) {
-    const s = `${p.no} ${t.piece[p.id]}`, upright = p.id === 'placket', [l, r] = clearSpan(sewn, p), across = upright ? box.y1 - box.y0 : r - l
+    const s = `${p.no} ${pieceName(p, t.piece, c.lang)}`, upright = p.id === 'placket', [l, r] = clearSpan(sewn, p), across = upright ? box.y1 - box.y0 : r - l
     const size = Math.min(30, (across * 0.86) / textWidth(s, 1), freeHeight(sewn, p.labelAt, upright ? -90 : 0) * 0.5)
     const at = upright ? pt(p.labelAt.x + size * 0.35, (box.y0 + box.y1) / 2) : pt((l + r) / 2, p.labelAt.y + size * 0.35)
     return { prims: [...out.filter((q) => q.k !== 'text'), { k: 'text', at, s, size, bold: true, anchor: 'middle', angle: upright ? -90 : 0 }], box }
   }
 
   // ---- Title block, sized to the room the piece offers
-  const name = `${p.no}  ${t.piece[p.id]}`
+  const name = `${p.no}  ${pieceName(p, t.piece, c.lang)}`
   const cuts = p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth], !!p.fold, !!q.pair))
   const sa = p.edges.find((e) => e.sa > 0 && !e.hem)?.sa ?? 0
   const note = c.allowance && sa === 6 && p.edges.some(e => !e.sa && e.name !== p.fold) ? t.sheet.bound : c.allowance ? t.sheet.allowanceIn(cm(c.lang, sa) + ' cm') : t.sheet.allowanceOut
   const [left, right] = clearSpan(sewn, p), mid = p.id === 'placket' ? p.labelAt.x : (left + right) / 2
-  const most = { innerCup: 110, outerCup: 110, gusset: 90, front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120, waistband: 220, cuff: 130, armband: 200, band: 220, ruffle: 220, tier1: 220, tier2: 220, tier3: 220, tier4: 220 }[p.id], room = p.id === 'placket' ? most : Math.min(most, (right - left) * 0.94)
+  const most = ({ innerCup: 110, outerCup: 110, gusset: 90, front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120, waistband: 220, cuff: 130, armband: 200, band: 220, ruffle: 220, tier1: 220, tier2: 220, tier3: 220, tier4: 220 } as Record<string, number>)[p.id] ?? 170, room = p.id === 'placket' ? most : Math.min(most, (right - left) * 0.94)
   const title = big ? 9 * z : 4.2, body = big ? 4.6 * z : 2.9, angle = p.id === 'placket' ? -90 : 0
   const who = [c.owner, c.date].filter(Boolean).join(', ')
   const lines: { s: string; size: number; bold?: boolean }[] = p.id === 'placket' || /band|cuff|ruffle|tier/.test(p.id)

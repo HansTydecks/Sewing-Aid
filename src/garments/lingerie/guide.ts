@@ -173,7 +173,7 @@ export function lingerieGuide(
     },
     list: d.pieces.map((p) => ({
       no: p.no,
-      name: t.piece[p.id],
+      name: t.piece[p.id as 'front'],
       cuts: p.cut.map((c) => t.cut(c.count, t.cloth[c.cloth], !!p.fold, !!c.pair)),
     })),
     stitch: [
