@@ -58,7 +58,7 @@ export function KitStep({ draft }: { draft: KitDraft }) {
         <Group title={w(W.neckGroup)} open>
           {pick('collar', W.collar)}
           {o.collar !== 'none' && o.collar !== 'hood' && len('collarH', W.collarH, 15, 150)}
-          {o.front !== 'wrap' && o.collar !== 'lapel' && o.collar !== 'shawl' && pick('neck', W.neck)}
+          {o.front !== 'wrap' && o.collar !== 'lapel' && o.collar !== 'shawl' && pick('neck', W.neck, o.collar === 'flat' || o.collar === 'sailor' ? Object.keys(NAMES.neck).filter((n) => n !== 'square') : undefined)}
           {pair(len('neckDrop', W.neckDrop, -20, 250, { plus: true }), len('neckWide', W.neckWide, 0, 120, { plus: true }))}
         </Group>
         <Group title={w(W.openGroup)} open>
@@ -77,7 +77,7 @@ export function KitStep({ draft }: { draft: KitDraft }) {
         {pick('skirt', W.skirt, joined ? Object.keys(NAMES.skirt).filter((s) => s !== 'wrap' && s !== 'kilt') : undefined)}
         {pct('skirtLen', W.skirtLen, 15, 99, W.waistLength)}
         {joined && len('seamUp', W.seamUp, 0, 180)}
-        {['gather', 'tiers', 'bubble'].includes(o.skirt) && pct('full', W.full, 10, 200)}
+        {['gather', 'tiers', 'bubble'].includes(o.skirt) && pct('full', W.full, 10, o.skirt === 'tiers' ? 90 : 200)}
         {['aline', 'gather', 'gores', 'godets', 'mermaid'].includes(o.skirt) && len('skirtFlare', W.skirtFlare, 0, 2400, { step: 20 })}
         {['tiers', 'pleats', 'gores', 'kilt'].includes(o.skirt) && len('parts', W.parts, 2, 32, { step: 1, unit: '' })}
         {['straight', 'aline', 'wrap', 'kilt'].includes(o.skirt) && len('hipEase', W.hipEase, 0, 200, { plus: true })}

@@ -8,7 +8,7 @@ import { has, type Say } from './options'
  * y runs down from the neck point of the shoulder, x from the middle to the side; the pattern is smaller than the body.
  */
 export function close(b: Build) {
-  const { w, o } = b, s = w.child ? w.height / 1700 : 1, male = w.figure === 'male', sa = o.sa, k = 1 - clamp(o.stretch, 0, 80) * 0.0024 + o.ease / w.chest
+  const { w } = b, o = b.o.top === 'tank' || b.o.top === 'high' ? b.o : { ...b.o, sleeve: 'none' as const }, s = w.child ? w.height / 1700 : 1, male = w.figure === 'male', sa = o.sa, k = 1 - clamp(o.stretch, 0, 80) * 0.0024 + o.ease / w.chest
   const waistY = 22 * s + w.backLength, hipY = waistY + w.hipDepth * 0.95, crotchY = waistY + w.rise, NH = w.neck / 5 - 3 * s, slope = Math.tan((20 * Math.PI) / 180)
   const arm = (w.child ? w.chest * 0.1 + w.height * 0.055 : w.highBust / 10 + (male ? 120 : 105)) + 12 * s, bust = arm + 30 * s, underY = arm + 95 * s, floor = (y: number) => waistY + w.waistH - y
   const q = (v: number) => (v * k) / 4
@@ -29,23 +29,25 @@ export function close(b: Build) {
   const fin = (name: string, pts: Pt[]): Edge => curve(name, pts, 12)
   const lower = (front: boolean): Edge[] => brief ? [fin('leg', legHole(front)), line('crotch', pt(gus, join), pt(0, join), sa), line('fold', pt(0, join), pt(0, startY), 0)] : []
 
+  // Upper edges stay clear of the lower one, however short the garment is.
+  const room = Math.max(0, (two || !brief ? lowY : waistY) - arm - 55 * s), dip = Math.min(o.p2, room)
   const body = (front: boolean): { edges: Edge[]; notches: Notch[] } => {
     const end = brief && !two ? legSide : lowY
     let top: Edge[], from: number, c: Pt
     if (o.top === 'tank' || o.top === 'high' || o.top === 'halter') {
       const high = o.top === 'high', nx = NH + (high ? 3 : 18) * s + o.neckWide, n = pt(nx, (nx - NH) * slope), halter = o.top === 'halter' && !front
-      const sx = o.sleeve === 'none' ? nx + (o.top === 'halter' ? 26 * s : o.strap) : w.shoulder / 2 - 8 * s, sh = pt(sx, (sx - NH) * slope), drop = front ? (high ? NH + 8 * s : NH + 50 * s + o.neckDrop) : high ? 22 * s : Math.min(waistY - 60 * s, 60 * s + o.p2)
+      const sx = o.sleeve === 'none' ? nx + (o.top === 'halter' ? 26 * s : o.strap) : w.shoulder / 2 - 8 * s, sh = pt(sx, (sx - NH) * slope), drop = front ? (high ? NH + 8 * s : NH + 50 * s + o.neckDrop) : high ? 22 * s : Math.min(waistY - 60 * s, 60 * s + dip)
       c = pt(0, Math.min(drop, bust + 40 * s))
       if (front || !halter) { c = pt(0, front ? c.y : drop) }
       const nl = o.neck === 'v' && front ? [c, n] : bezier(c, pt(nx * 0.6, c.y), add(n, pt(-2, (c.y - n.y) * 0.5)), n, 26)
       const u = pt(at(arm), arm), pinch = o.top === 'halter' ? 0.62 : 0.84, mid = pt(Math.min(sx, u.x - 10) * (o.sleeve === 'none' ? pinch + 0.1 : 0.9), sh.y + (arm - sh.y) * 0.6)
-      if (halter) { c = pt(0, arm + 20 * s + o.p2); top = [curve('top', bezier(c, pt(at(arm) * 0.5, c.y), pt(at(arm) * 0.8, arm + 6), u, 20), 12)] }
+      if (halter) { c = pt(0, arm + 20 * s + dip); top = [curve('top', bezier(c, pt(at(arm) * 0.5, c.y), pt(at(arm) * 0.8, arm + 6), u, 20), 12)] }
       else top = [fin('neckline', nl), line('shoulder', n, sh, sa), curve('armhole', bezier(sh, pt(mid.x, sh.y + (arm - sh.y) * 0.3), pt(mid.x + 2, arm - 6 * s), u, 30), o.sleeve === 'none' ? 12 : sa)]
       from = arm
       if (front) steps.top = nl; else steps.backTop = nl
     } else {
       const y = o.top === 'offShoulder' ? arm - 62 * s : arm - 22 * s, e = pt(at(arm), arm - 6 * s)
-      c = pt(0, front ? y + o.neckDrop : arm + o.p2)
+      c = pt(0, front ? y + Math.min(o.neckDrop, room) : arm + dip)
       top = [curve('top', front ? bezier(c, pt(e.x * 0.35, c.y - (o.top === 'bustStraps' ? 24 * s : 0)), pt(e.x * 0.6, y - 10 * s), e, 26) : bezier(c, pt(e.x * 0.5, c.y), pt(e.x * 0.8, e.y + (c.y - e.y) * 0.3), e, 20), 12)]
       from = e.y
     }
@@ -102,12 +104,12 @@ export function close(b: Build) {
   // ---- 3D
   const H = (y: number) => floor(y)
   const common = { lift: 2.5 }, lowEdge = brief ? { kind: 'brief' as const, side: H(legSide), gusset: gus * 1.05, front: 1.25, back: thong ? 5 : 0.5 } : { kind: 'level' as const, from: 'neck' as const, at: lowY }
-  const tops = (): NonNullable<typeof b.scene.skins[number]['top']> => o.top === 'tank' || o.top === 'high' || o.top === 'halter' ? { kind: 'neck', drop: steps.top[0]?.y ?? 90, dropBack: o.top === 'halter' ? arm + 20 * s + o.p2 : steps.backTop[0]?.y ?? 60, wide: steps.top.at(-1)?.x ?? NH, strap: o.top === 'halter' ? 26 * s : o.strap, armhole: arm, halter: o.top === 'halter' } : { kind: 'level', front: o.top === 'offShoulder' ? arm - 62 * s : arm - 22 * s + o.neckDrop, back: arm + o.p2, side: 12 * s }
+  const tops = (): NonNullable<typeof b.scene.skins[number]['top']> => o.top === 'tank' || o.top === 'high' || o.top === 'halter' ? { kind: 'neck', drop: steps.top[0]?.y ?? 90, dropBack: o.top === 'halter' ? arm + 20 * s + dip : steps.backTop[0]?.y ?? 60, wide: steps.top.at(-1)?.x ?? NH, strap: o.top === 'halter' ? 26 * s : o.strap, armhole: arm, halter: o.top === 'halter' } : { kind: 'level', front: o.top === 'offShoulder' ? arm - 62 * s : arm - 22 * s + o.neckDrop, back: arm + dip, side: 12 * s }
   if (o.top !== 'none') b.scene.skins.push({ ...common, top: tops(), low: two ? { kind: 'level', from: 'neck', at: lowY } : lowEdge, sleeve: o.sleeve === 'none' ? undefined : sleeve, seams: has(o.trim, 'panels') ? [0.45] : undefined })
   if (brief && (two || o.top === 'none')) b.scene.skins.push({ ...common, top: { kind: 'floor', front: H(startY + 8 * s), back: H(startY - 4 * s) }, low: lowEdge })
   if (!brief && o.top === 'none') b.scene.skins.push({ ...common, top: { kind: 'floor', front: H(startY), back: H(startY) }, low: { kind: 'level', from: 'neck', at: lowY } })
   const edge = strap && o.top !== 'none' ? tops() : null
-  if (strap) b.extra({ k: 'strap', level: edge?.kind === 'level' ? { front: edge.front, back: edge.back, side: edge.side ?? 0 } : undefined, x: Math.min(w.chest * 0.095, w.shoulder / 2 - 45 * s), from: H(arm - 24 * s), to: H(arm + o.p2), w: 10 * s, lift: 3.5 })
+  if (strap) b.extra({ k: 'strap', level: edge?.kind === 'level' ? { front: edge.front, back: edge.back, side: edge.side ?? 0 } : undefined, x: Math.min(w.chest * 0.095, w.shoulder / 2 - 45 * s), from: H(arm - 24 * s), to: H(arm + dip), w: 10 * s, lift: 3.5 })
   b.scene.focus = o.top === 'none' ? 'lower' : brief ? 'whole' : 'upper'
   b.scene.alone = b.scene.alone || has(o.trim, 'alone')
   // A short skirt over a leotard

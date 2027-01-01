@@ -1,4 +1,4 @@
-import { bisect } from '../../pattern/geom'
+import { bisect, firstCrossing } from '../../pattern/geom'
 import { unfold, type Edge, type Notch } from '../../pattern/piece'
 import { sideCurve } from '../curves'
 import type { Seam } from '../types'
@@ -308,7 +308,10 @@ export function upper(b: Build, joined: boolean): Upper {
   if (faced) {
     const e = FE.edges, neck = e.find((x) => x.name === 'neckline')!, fw = 65 * s, botX = Math.min(half(true) * 0.5, fw)
     const low_ = away ? pt(0, fy(awayY)) : pt(0, fy(endY)), botY = low_.y
-    const inner = roundFront ? null : bezier(pt(botX, botY), pt(botX, lerp(low_, pt(0, depth), 0.6).y), pt(Math.min(half(true) * 0.45, fw + 15), depth * 0.9), lerp(neckP, shoulder, 0.55), 24)
+    const innerBy = (more: number) => bezier(pt(botX, botY), pt(botX + more, lerp(low_, pt(0, depth), 0.6).y), pt(Math.min(half(true) * 0.45, fw + 15) + more, depth * 0.9), lerp(neckP, shoulder, 0.55), 24)
+    // Below a wide neckline the facing has to reach further out.
+    const clear = (c: Pt[]) => neck.pts.every((q) => c.every((v) => Math.hypot(v.x - q.x, v.y - q.y) > 22 * s)) && !firstCrossing([...neck.pts, ...[...c].reverse()])
+    const inner = roundFront ? null : innerBy([0, 30, 60, 90, 120, 150].find((more) => clear(innerBy(more * s))) ?? 0)
     if (inner) b.piece('frontFacing', [
       neck, line('shoulder', neckP, lerp(neckP, shoulder, 0.55), sa), curve('inner', [...inner].reverse(), 0), joined ? line('waist', pt(botX, botY), pt(-ext, botY), sa) : line(away ? 'end' : 'hem', pt(botX, botY), pt(-ext, botY), away ? sa : o.hemDepth, !away), ...e.filter((x) => ['front', 'lapel', 'roll', 'centreCollar'].includes(x.name)),
     ], { name: ['Front facing', 'Vorderer Beleg'], cut: [{ cloth: 'main', count: 2, pair: true }, { cloth: 'interfacing', count: 2, pair: true }], labelAt: pt((botX - ext) / 2, (depth + botY) / 2), grain: [pt(-ext * 0.5 + 6, depth + 30 * s), pt(-ext * 0.5 + 6, Math.max(depth + 60 * s, botY - 30))] })

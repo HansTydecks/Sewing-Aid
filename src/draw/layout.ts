@@ -147,7 +147,7 @@ export function cutting(lays: Lay[], width: number): Cutting {
 /** Pieces to cut: how many, and whether half of them are mirrored. */
 export interface Cut { id: string; no: number; poly: Pt[]; grain: [Pt, Pt]; label: Pt; onFold: boolean; count: number }
 
-const CELL = 10
+const CELL = 10, ROWS = 3000
 /** Packs pieces by their real outlines, so that curved ones fit into each other. Tries one fold, two folds and flat fabric. */
 export function nest(cuts: Cut[], width: number): Cutting {
   const half = width / 2, wide = (c: Cut) => { const b = bounds(c.poly); return c.onFold ? b.x1 : b.x1 - b.x0 }
@@ -161,7 +161,7 @@ export function nest(cuts: Cut[], width: number): Cutting {
 }
 
 function pack(cuts: Cut[], W: number, how: 'single' | 'double' | 'open'): Cutting {
-  const cols = Math.ceil(W / CELL), taken = new Uint8Array(cols * 1200), placed: Cutting['placed'] = []
+  const cols = Math.ceil(W / CELL), taken = new Uint8Array(cols * ROWS), placed: Cutting['placed'] = []
   let length = 0, turned = false
   for (const c of cuts) {
     const open = how === 'open', full = open && c.onFold ? [...c.poly, ...[...c.poly].reverse().map((p) => pt(-p.x, p.y))] : c.poly
@@ -174,7 +174,7 @@ function pack(cuts: Cut[], W: number, how: 'single' | 'double' | 'open'): Cuttin
         // Against the far fold a piece does not start on a grid line.
         const edge = fixed && sx < 0 ? W - w : 0, off = edge % CELL, rim = cells(poly.map((p) => pt(p.x + off, p.y))), tall = Math.ceil((b.y1 - b.y0) / CELL)
         const xs = fixed ? [Math.floor(edge / CELL)] : Array.from({ length: Math.max(0, Math.floor((W - w) / CELL) + 1) }, (_, i) => i)
-        seek: for (let y = 0; y < 1200 - tall - 2 && (!best || y + tall < best.y + Math.ceil((bounds(best.poly).y1) / CELL)); y++) for (const x of xs) {
+        seek: for (let y = 0; y < ROWS - tall - 2 && (!best || y + tall < best.y + Math.ceil((bounds(best.poly).y1) / CELL)); y++) for (const x of xs) {
           if (rim.some(([i, j]) => x + i >= 0 && x + i < cols && y + j >= 0 && taken[(y + j) * cols + x + i])) continue
           const dx = fixed ? edge : x * CELL
           best = { x: dx, y, poly, flip: sx < 0, down: sy < 0, cells: rim, m: (p) => pt(p.x * sx - b.x0 + dx, p.y * sy - b.y0 + y * CELL) }

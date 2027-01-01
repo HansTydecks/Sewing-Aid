@@ -107,7 +107,7 @@ export function skirt(b: Build, up?: Upper): Lower {
     if (shape === 'pleats' || shape === 'kilt') {
       const n = Math.max(4, Math.round(o.parts)), part = shape === 'kilt' ? hipW / 2 + 40 * s : hipW, visible = part / n, deep = visible * 2, total = n * (visible + deep), widths = Math.max(1, Math.ceil((total + 2 * sa) / (b.fabric - 20))), one = total / widths
       const top = around / n, marks: Mark[] = []
-      for (let i = 0; i <= Math.min(n / widths, 40); i++) { const x = i * (visible + deep); if (x < one - 1) marks.push({ kind: 'line', from: pt(x + visible, 0), to: pt(x + visible, L) }); if (x + visible + deep < one - 1) marks.push({ kind: 'line', from: pt(x + visible + deep, 0), to: pt(x + visible + deep, Math.min(L, 80 * s)) }) }
+      for (let i = 0; i <= Math.min(n / widths, 40); i++) { const x = i * (visible + deep); if (x < one - 1) marks.push({ kind: 'line', from: pt(x + visible, 0), to: pt(x + visible, L), label: 'foldLine' }); if (x + visible + deep < one - 1) marks.push({ kind: 'line', from: pt(x + visible + deep, 0), to: pt(x + visible + deep, Math.min(L, 80 * s)) }) }
       b.piece('pleated', [line('waist', pt(0, 0), pt(one, 0), sa), line('side', pt(one, 0), pt(one, L), sa), { ...line('hem', pt(one, L), pt(0, L), hemH), hem: true }, line('side2', pt(0, L), pt(0, 0), sa)], { name: ['Pleated panel', 'Faltenbahn'], count: widths, pair: false, marks, labelAt: pt(one * 0.5, L * 0.55), grain: [pt(visible * 0.5, L * 0.25), pt(visible * 0.5, L * 0.75)] })
       if (shape === 'kilt') {
         const a = tops.front * 2 * 0.9 + 60, h2 = a + 40 * s

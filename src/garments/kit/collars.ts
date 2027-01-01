@@ -1,4 +1,4 @@
-import { bisect } from '../../pattern/geom'
+import { bisect, firstCrossing } from '../../pattern/geom'
 import type { Edge } from '../../pattern/piece'
 import { add, along, bezier, bounds, Build, clamp, curve, flipX, length, lerp, line, mirrorPanel, mm, mul, pt, sewer, sub, unit, whole, type Pt } from './build'
 import { has } from './options'
@@ -83,7 +83,10 @@ export function collar(b: Build, u: Upper) {
   }
   if (o.collar === 'flat' || o.collar === 'sailor') {
     const sailor = o.collar === 'sailor', S = lerp(u.neckP, u.shoulder, clamp(H / length([u.neckP, u.shoulder]), 0.2, 0.92))
-    const frontOut = sailor ? bezier(pt(0, u.neckFront + 4), pt(H * 0.35, u.neckFront - 5), add(S, pt(0, (u.neckFront - S.y) * 0.5)), S, 24) : bezier(pt(3, u.neckFront + 3), pt(H * 0.75, u.neckFront + H * 1.15), add(S, pt(2, (u.neckFront + H - S.y) * 0.62)), S, 28)
+    const point = (t: number) => bezier(pt(0, u.neckFront + 4), pt(H * (0.35 + 0.5 * t), u.neckFront - 5 + H * 0.8 * t), add(S, pt(0, (u.neckFront - S.y) * (0.5 + 0.4 * t))), S, 24)
+    // Round a small neckline the points of a sailor collar have to hang lower, or they would run into it.
+    const hang = [0, 0.2, 0.4, 0.6, 0.8, 1].find((t) => !firstCrossing([...nf, ...[...point(t)].reverse()])) ?? 1
+    const frontOut = sailor ? point(hang) : bezier(pt(3, u.neckFront + 3), pt(H * 0.75, u.neckFront + H * 1.15), add(S, pt(2, (u.neckFront + H - S.y) * 0.62)), S, 28)
     const deep = u.neckBack + (sailor ? H * 1.7 : H), backOut = sailor ? [pt(0, deep), pt(S.x - 2, deep), S] : bezier(pt(0, deep), pt(S.x * 0.55, deep), add(S, pt(-2, (deep - S.y) * 0.45)), S, 24)
     const fPoly = [...nf, ...[...frontOut].reverse()], bPoly = [...nb, ...[...backOut].reverse()]
     both('front', fPoly); both('back', bPoly)

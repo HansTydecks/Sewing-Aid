@@ -99,12 +99,13 @@ function beyond(p: Piece, q: Pt, sign: number): number {
 
 /** Side allowance continued past the hem line as its mirror image, so the folded hem matches the garment above it. */
 function hemCorner(side: Pt, dSide: Pt, corner: Pt, dHem: Pt, hemLine: Pt): Pt[] {
-  const a = lineX(side, dSide, corner, dHem)
-  if (!a) return [side, hemLine]
+  // A curve that runs out almost along the hem would make a point as long as the garment.
+  const a = lineX(side, dSide, corner, dHem), most = 3 * Math.max(dist(side, corner), dist(hemLine, corner))
+  if (!a || dist(a, corner) > most) return [side, hemLine]
   const k = 2 * (dSide.x * dHem.x + dSide.y * dHem.y)
   const r = pt(k * dHem.x - dSide.x, k * dHem.y - dSide.y)
   const b = lineX(a, r, hemLine, dHem)
-  return b ? [a, b] : [a]
+  return b && dist(b, corner) <= most ? [a, b] : [a, hemLine]
 }
 
 /** Where an inward curve is tighter than the allowance, the moved line ties a small knot; cut it off at the crossing. */

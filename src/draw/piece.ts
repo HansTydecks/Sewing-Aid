@@ -93,7 +93,8 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
       const mid = mul(add(m.from, m.to), 0.5), up = Math.abs(m.to.y - m.from.y) > Math.abs(m.to.x - m.from.x)
       // The label sits near the end, clear of the title in the middle.
       const q = up ? pt(m.from.x - 1.6, m.from.y + (m.to.y - m.from.y) * 0.82) : pt(m.from.x + Math.abs(m.to.x - m.from.x) * 0.16, mid.y - 1.2)
-      out.push({ k: 'text', at: q, s: m.label === 'centre' ? t.sheet.centreLine : t.sheet.foldLine, size: 2.8, angle: up ? -90 : 0, anchor: 'middle', tone: 'soft' })
+      const s = m.label === 'centre' ? t.sheet.centreLine : m.label === 'foldLine' ? t.sheet.foldLine : m.label === 'pocket' ? t.sheet.pocket : ''
+      if (s) out.push({ k: 'text', at: q, s, size: 2.8, angle: up ? -90 : 0, anchor: 'middle', tone: 'soft' })
     }
   }
 

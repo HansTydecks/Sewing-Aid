@@ -2,23 +2,14 @@
 
 Made-to-measure sewing patterns with a 3D fitting. Enter a person's measurements, see them as a 3D figure wearing the garment, choose fit, length, sleeves, neckline, collar, closing and buttons, then print the pattern with illustrated sewing steps. English and German.
 
-The app lists 398 garments. **47 are ready**: 27 from the knit top, 16 from the skirt and 4 [lingerie drafts](LINGERIE.md).
+All **398 garments** on the list have a pattern, sewing steps and a 3D view. They are sorted into 17 categories with named groups. Each one is a starting point; its settings can still be changed.
 
-From the knit top and the lingerie drafts:
-
-- **Tops:** T-shirt, long-sleeved shirt, polo, henley, tank top, crop top, tunic, sweatshirt, pullover, turtleneck
-- **Dresses:** summer, mini, midi, maxi and sweater dress
-- **Underwear and lingerie:** wireless full triangle bra, plunge bralette, high briefs and bikini briefs
-- **Nightwear and layering:** undershirt, pyjama top, nightgown, nightshirt
-- **Sport and beach:** gym shirt, yoga top, compression shirt, tennis dress, football jersey, basketball jersey, rash guard, beach cover-up
-
-From the skirt (16), in knit or woven fabric:
-
-- **Elastic waistband:** midi, maxi, circle, half-circle, tiered, ruffled, asymmetrical, handkerchief, tennis and swim skirt, petticoat, half slip
-- **Zip, darts and firm waistband:** miniskirt, pencil skirt, A-line skirt
-- **Button front:** denim skirt
-
-Each one is a starting point; every option can still be changed. Trousers, woven tops and the rest are planned.
+| Drafted from | Garments | Examples |
+|---|---|---|
+| Construction kit | 351 | shirts, jackets, coats, trousers, skirts, dresses, one-pieces, swimwear, corsets, capes, aprons, hats, gloves, shoes, bags, children's sizes |
+| Knit top | 27 | T-shirt, polo, sweatshirt, knit dresses, sports shirts |
+| Skirt | 16 | circle, tiered, pencil, A-line and denim skirt |
+| [Lingerie drafts](LINGERIE.md) | 4 | bralettes and briefs |
 
 Everything runs in the browser. There is no server and no login, and measurements never leave the device.
 
@@ -53,7 +44,7 @@ The figure uses adult MakeHuman meshes, landmarks and shape targets. Body compos
 ## Before you cut good fabric
 
 1. Print at **100 %** ("actual size") and measure the test square. It must be exactly 10 cm.
-2. Sew one test garment from cheap fabric of the same stretch. The app works from measurements and a cloth simulation. Only a worn garment shows how it feels.
+2. Sew one test garment from cheap fabric with the same stretch. **These patterns have not been test-sewn.** They are calculated from measurements and checked by the tests below, which cannot show how a garment feels. This matters most for tailored jackets, corsets and shoes.
 
 ## How it works
 
@@ -74,17 +65,38 @@ The body is the MakeHuman base mesh (CC0). `npm run assets` rebuilds `public/bod
 
 ### Adding a garment
 
-A garment that fits an existing base needs only a set of options in `src/garments/catalogue.ts`: `PRESETS` for the knit top, `SKIRTS` for the skirt. `tests/presets.test.ts` then checks it on several bodies. Anything else needs its own base: a folder next to `tshirt/` and `skirt/` with options, draft, drape input and guide, registered in `src/garments/index.ts`.
+Most garments are a set of options for the construction kit:
+
+1. Add its English and German name to a group in `src/garments/catalogue.ts`.
+2. Add its options under the English name in `src/garments/kit/presets.ts`. Everything you leave out comes from `KIT_DEFAULTS` in `src/garments/kit/options.ts`.
+3. Run `npm test`. `tests/kit.test.ts` drafts it for five bodies and expects the number of garments, so raise that too.
+
+| File in `src/garments/kit` | Makes |
+|---|---|
+| `upper`, `collars` | bodices, sleeves, fronts, collars and hoods |
+| `legs`, `waist`, `skirts` | trousers, waistbands and closings, skirts |
+| `close`, `corset`, `cape` | stretch garments, corsets, capes and aprons |
+| `items` | hats, gloves, shoes, bags, ties and other small things |
+| `trims` | pockets, belts, linings and ornaments |
+
+Garments for the two older bases go into `PRESETS` (knit top) or `SKIRTS` (skirt) in `catalogue.ts`.
 
 ## What is checked
 
 - Sewn edges match in length, finished widths equal body plus ease, outlines never cross themselves, darts close to equal legs, and buttons fit, across many random bodies and option sets.
 - The 3D figure is measured again after shaping. Anything it cannot reach is shown in the app.
 - The draped cloth settles, its seams close, it stays outside the body, and a waistband stays at the waist.
+- Every garment is drafted for five bodies. Its outlines are closed and do not cross, its instructions are complete in both languages, and every piece of the main fabric is on the cutting plan.
+- The draped kit shirt, jacket, trousers, dress and jumpsuit are tested as examples. The other kit garments were only looked at.
 - Printed pages keep true size, and no part of a piece falls on a missing page.
 
 Compared with the FreeSewing "Teagan" T-shirt at the same chest width (two adult bodies), armhole depth, neck depth, length and shoulder angle agree within about 1.5 cm. Ours has a neckline about 5 cm narrower (a classic crew neck) and a flatter sleeve cap (more room to move).
 
-## Not included yet
+## Simplified or not included
 
-Trousers, woven tops, hoods and pockets, bust darts (the app says when one would help); pleated, wrap and mermaid skirts; skirt linings, belt loops and shorts under tennis or swim skirts; children's bodies, photo scans and DXF files.
+- Tailored jackets have a one-piece sleeve and no canvas or shoulder pads.
+- Historical and traditional garments follow the basic cut, not a museum pattern.
+- Hats, gloves, shoes and bags are shown as fixed shapes in 3D. Pleats are drawn as lines.
+- Children's sizes come from a height table, not from a measured child, and the garment is shown without a figure.
+- Shoes are soft slippers and booties with a fabric sole, for indoors.
+- Not included: photo scans and DXF files.

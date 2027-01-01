@@ -1,4 +1,3 @@
-import type { Mark } from '../../pattern/piece'
 import { bezier, Build, clamp, curve, line, mm, pt, type Pt } from './build'
 import { has, type Say } from './options'
 import type { Upper } from './upper'
@@ -12,7 +11,7 @@ export function trims(b: Build, up?: Upper, low?: Lower) {
   /** Lays a shape on the front at both sides or on one, in the coordinates of its panel. */
   const lay = (panels: string[], poly: Pt[], both: boolean, tint: 'main' | 'trim' | 'dark' = 'main', lift = 2.5) => { b.extra({ k: 'patch', panel: panels[0], poly, tint, lift }); if (both) b.extra({ k: 'patch', panel: panels[1] ?? panels[0], poly: poly.map((p) => pt(-p.x, p.y)).reverse(), tint, lift }) }
   const sides = (base: string) => (b.scene.drapes, free && base === 'front' ? ['frontR', 'frontL'] : low?.legs && base !== 'front' ? [base + 'R', base + 'L'] : [base, base])
-  const mark = (id: string, poly: Pt[]) => { const p = b.pieces.find((x) => x.id === id); if (p) poly.forEach((q, i) => p.marks.push({ kind: 'line', from: q, to: poly[(i + 1) % poly.length] })) }
+  const mark = (id: string, poly: Pt[]) => { const p = b.pieces.find((x) => x.id === id); if (p) poly.forEach((q, i) => p.marks.push({ kind: 'line', from: q, to: poly[(i + 1) % poly.length], ...(i ? {} : { label: 'pocket' }) })) }
   const fine = (panel: string, pts: Pt[], both = true) => { b.extra({ k: 'line', panel, pts, seam: true }); if (both) b.extra({ k: 'line', panel: panel.endsWith('R') ? panel.slice(0, -1) + 'L' : panel, pts: pts.map((p) => pt(-p.x, p.y)), seam: true }) }
   const patchSteps: Say[] = [], made: string[] = []
   const patch = (id: string, name: Say, W: number, H: number, count: number, point = 0) => {
@@ -60,9 +59,9 @@ export function trims(b: Build, up?: Upper, low?: Lower) {
     }
     if (has(o.trim, 'bow') || has(o.trim, 'necktie')) {
       const L = (has(o.trim, 'bow') ? 1500 : 1100) * s, h = 70 * s
-      b.strip('bowTie', ['Bow band', 'Schluppenband'], L / 2, 2 * h, { fold: 'fold', crease: true })
+      b.strip('bowTie', has(o.trim, 'bow') ? ['Bow band', 'Schluppenband'] : ['Neck scarf', 'Halstuch'], L / 2, 2 * h, { fold: 'fold', crease: true })
       b.extra({ k: 'bow', panel: free ? 'frontR' : 'front', at: pt(0, up.neckFront + 8), w: 150 * s, tint: 'trim' })
-      b.step(88, 'bow', ['Make the bow band', 'Schluppe nähen'], [['Fold the band lengthwise, right sides together, sew it round leaving a gap, turn and press.', 'Das Band längs rechts auf rechts falten, rundherum nähen und eine Lücke lassen, wenden und bügeln.'], ['Lay its middle on the middle of the back neckline, fix it there with a few stitches and tie the ends into a bow.', 'Die Mitte auf die hintere Ausschnittmitte legen, dort mit ein paar Stichen befestigen und die Enden zur Schleife binden.']], { pieces: ['bowTie'] })
+      b.step(88, 'bow', has(o.trim, 'bow') ? ['Make the bow band', 'Schluppe nähen'] : ['Make the neck scarf', 'Halstuch nähen'], [['Fold the band lengthwise, right sides together, sew it round leaving a gap, turn and press.', 'Das Band längs rechts auf rechts falten, rundherum nähen und eine Lücke lassen, wenden und bügeln.'], ['Lay its middle on the middle of the back neckline, fix it there with a few stitches and tie the ends at the front.', 'Die Mitte auf die hintere Ausschnittmitte legen, dort mit ein paar Stichen befestigen und die Enden vorn binden.']], { pieces: ['bowTie'] })
     }
     if (has(o.trim, 'braid')) {
       const nf = up.front, edge = up.split ? [pt(0, end), ...nf] : nf, inner = edge.map((p) => pt(p.x + (up.split ? 9 : 2) * s, p.y + 10 * s))
@@ -83,7 +82,7 @@ export function trims(b: Build, up?: Upper, low?: Lower) {
       const y1 = Math.min(low.hipY, 165 * s), x0 = hipAt(0) - 42 * s, x1 = hipAt(y1) - 1
       fine(front + (low.legs ? 'R' : ''), [pt(x0, 1), pt(x1, y1)])
       const f = b.pieces.find((p) => p.id === fid), wide = f ? f.edges.find((e) => e.name === 'waist')!.pts.at(-1)!.x : x0 + 42
-      f?.marks.push({ kind: 'line', from: pt(wide - 42 * s, 0), to: pt(x1, y1), label: undefined } as Mark)
+      f?.marks.push({ kind: 'line', from: pt(wide - 42 * s, 0), to: pt(x1, y1), label: 'pocket' })
       const W = 150 * s, H = Math.min(270 * s, low.crotch + 20)
       b.piece('hipBag', [line('waist', pt(0, 0), pt(W, 0), sa), line('side', pt(W, 0), pt(W + 10, y1), sa), curve('outer', bezier(pt(W + 10, y1), pt(W + 8, H), pt(W * 0.6, H), pt(W * 0.4, H), 16), sa), curve('outer2', bezier(pt(W * 0.4, H), pt(0, H), pt(0, H * 0.8), pt(0, H * 0.6), 12), sa), line('inner', pt(0, H * 0.6), pt(0, 0), sa)], { name: ['Hip pocket bag', 'Hüfttaschenbeutel'], cut: [{ cloth: 'main', count: 2, pair: true }, { cloth: 'inner', count: 2, pair: true }], labelAt: pt(W * 0.5, H * 0.45), marks: [{ kind: 'line', from: pt(W - 42 * s, 0), to: pt(W + 10, y1) }] })
       b.step(110, 'slant', ['Sew the front pockets', 'Vordere Taschen nähen'], [['Cut the front along the slanted pocket line, with seam allowance. Cut the lining bag along the same line.', 'Das Vorderteil an der schrägen Taschenlinie mit Nahtzugabe abschneiden, den Futterbeutel an derselben Linie.'], ['Sew the lining bag to the slanted edge, right sides together, turn it inwards and topstitch.', 'Den Futterbeutel rechts auf rechts an die schräge Kante nähen, nach innen klappen und absteppen.'], ['Lay the whole bag piece of main fabric behind it, sew both bags together along the curve and baste them to waist and side.', 'Das ganze Beutelteil aus Oberstoff dahinterlegen, beide Beutel an der Rundung zusammennähen und an Taille und Seite heften.']], { pieces: [fid, 'hipBag'] })

@@ -155,7 +155,7 @@ export const en = {
   cloth: { lining: 'cotton lining', main: 'main fabric', rib: 'ribbing', interfacing: 'interfacing', wadding: 'wadding', contrast: 'second fabric', inner: 'lining fabric' },
   cut: (n: number, cloth: string, fold: boolean, pair: boolean) => `Cut ${n}× ${cloth}${fold ? ' on the fold' : ''}${pair ? ', mirrored' : ''}`,
   sheet: {
-    fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', centreLine: 'Centre front', zipEnd: 'End of zip', bound: '6 mm at seams only', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',
+    fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', pocket: 'Pocket', centreLine: 'Centre front', zipEnd: 'End of zip', bound: '6 mm at seams only', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',
     edges: { shoulder: 'Shoulder', armhole: 'Armhole', side: 'Side', neckline: 'Neckline', capFront: 'Front armhole', capBack: 'Back armhole', underFront: 'Underarm', underBack: 'Underarm', neck: 'Neckline', placketSide: 'Placket', rib: 'Ribbing', waist: 'Waist', centre: 'Centre seam', slit: 'Slit', low: 'Gathered strip', top: 'Gather' },
   },
 
@@ -166,7 +166,7 @@ export const en = {
     guide: 'Sewing instructions', guideHint: 'PDF with pictures', svg: 'Drawing file (SVG)', svgHint: 'For cutting plotters and drawing programs',
     making: 'Preparing the file', failed: 'The file could not be saved. Please try again.', declined: 'The file was not saved.',
     errorsFirst: 'Solve the points marked in red first. Otherwise the garment cannot be sewn or put on.',
-    toile: 'Sew a test piece from cheap fabric first. The app works from measurements, and only a worn garment shows how it really feels.',
+    toile: 'Sew a test piece from cheap fabric first. The patterns are calculated from measurements and have not been test-sewn. This matters most for tailored jackets, corsets and shoes.',
     need: 'What you need', cutting: 'Cutting out', steps: 'Step by step',
     fabric: (len: string, w: string, sweat: boolean) => `${len} m ${sweat ? 'sweatshirt fabric (French terry or brushed fleece)' : 'jersey'}, ${w} cm wide`, fabricMore: (s: string) => `Knit fabric that stretches about ${s} % across. Wash it before cutting: the amount allows for 5 % shrinkage.`,
     ribbing: (w: string, h: string) => `Ribbing, ${w} cm across × ${h} cm`, interfacing: (n: string) => `Light stretch interfacing, ${n} cm`, buttons: (n: number, mm: string) => `${n} ${n === 1 ? 'button' : 'buttons'}, ${mm} mm`,

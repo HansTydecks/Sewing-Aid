@@ -17,7 +17,9 @@ import { upper, type Upper } from './upper'
 import type { Lower } from './waist'
 
 /** fabricWidth in cm. */
-export function draftKit(m: Measurements, o: KitOptions, fabricWidth: number): KitDraft {
+export function draftKit(m: Measurements, given: KitOptions, fabricWidth: number): KitDraft {
+  // Collars that lie flat need a round neckline, and every tier gathers the one above it once more.
+  const o = { ...given, neck: given.neck === 'square' && (given.collar === 'flat' || given.collar === 'sailor') ? 'round' as const : given.neck, full: given.skirt === 'tiers' ? Math.min(given.full, 90) : given.full, parts: given.skirt === 'godets' ? Math.min(given.parts, 12) : given.parts }
   const b = new Build(wearer(m, o.child), { ...o }, fabricWidth * 10)
   if (o.child) b.scene.alone = true
   if (o.kind === 'close') close(b)

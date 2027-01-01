@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { KitDraft } from '../garments/kit/build'
 import { sheets } from '../draw/layout'
 import { drawPiece } from '../draw/piece'
 import { toSvg } from '../draw/prims'
@@ -12,8 +13,9 @@ export type Focus = PieceId | 'all'
 export const today = (lang: string) => new Date().toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-GB')
 
 export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }: { worn: Worn; focus: Focus; setFocus: (f: Focus) => void; allowance: boolean; setAllowance: (v: boolean) => void }) {
-  const { t, lang } = useText(), P = t.pattern, { draft, m } = worn, f = draft.finished
-  const body: Record<string, number> = { chest: m.chest, waist: m.waist, hip: m.hip, upperArm: m.upperArm }
+  const { t, lang } = useText(), P = t.pattern, { draft, m } = worn, f = draft.finished, size = draft.base === 'kit' ? (draft as KitDraft).wearer : m
+  const body: Record<string, number> = { chest: size.chest, waist: size.waist, hip: size.hip, upperArm: size.upperArm }
+  const rows = (Object.keys(P.size) as (keyof typeof P.size)[]).filter((k) => f[k] > 0)
   if ('cups' in draft) Object.assign(body, { band: draft.options.under, topEdge: draft.options.top })
   return (
     <>
@@ -29,13 +31,13 @@ export function PatternPanel({ worn, focus, setFocus, allowance, setAllowance }:
       <p className="hint">{allowance ? P.allowanceOnly : P.sewOnly}</p>
       {'cups' in draft && <p className="note">{lang === 'de' ? '6 mm nur an Nähten. Keine Zugabe an Einfassungen, Trägerspitzen und Stoffbruch.' : 'Use 6 mm at joins only. Leave bound edges, strap tips and folds without allowance.'}</p>}
       <Checks draft={draft} />
-      <table className="sizes">
+      {rows.length > 0 && <table className="sizes">
         <caption>{P.sizes} ({t.cm})</caption>
         <thead><tr><td /><th scope="col">{P.bodyCol}</th><th scope="col">{P.shirtCol}</th></tr></thead>
         <tbody>
-          {(Object.keys(P.size) as (keyof typeof P.size)[]).filter((k) => f[k] > 0).map((k) => <tr key={k}><th scope="row">{P.size[k]}</th><td>{body[k] ? cm(lang, body[k]) : ''}</td><td>{cm(lang, f[k])}</td></tr>)}
+          {rows.map((k) => <tr key={k}><th scope="row">{P.size[k]}</th><td>{body[k] ? cm(lang, body[k]) : ''}</td><td>{cm(lang, f[k])}</td></tr>)}
         </tbody>
-      </table>
+      </table>}
     </>
   )
 }

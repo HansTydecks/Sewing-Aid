@@ -131,7 +131,7 @@ export const de: Dict = {
   cloth: { lining: 'Baumwolljersey', main: 'Oberstoff', rib: 'Bündchenstoff', interfacing: 'Vlieseline', wadding: 'Volumenvlies', contrast: 'Zweitstoff', inner: 'Futterstoff' },
   cut: (n, cloth, fold, pair) => `${n}× ${cloth}${fold ? ' im Stoffbruch' : ''}${pair ? ', gegengleich' : ''} zuschneiden`,
   sheet: {
-    fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', centreLine: 'Vordere Mitte', zipEnd: 'Ende Reißverschluss', bound: '6 mm nur an Nähten', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',
+    fold: 'Stoffbruch', grain: 'Fadenlauf', hem: 'Saumbruch', foldLine: 'Umbruch', pocket: 'Tasche', centreLine: 'Vordere Mitte', zipEnd: 'Ende Reißverschluss', bound: '6 mm nur an Nähten', allowanceIn: (v) => `Nahtzugabe ${v} enthalten`, allowanceOut: 'Ohne Nahtzugabe',
     edges: { shoulder: 'Schulter', armhole: 'Armloch', side: 'Seite', neckline: 'Halsausschnitt', capFront: 'Armloch vorne', capBack: 'Armloch hinten', underFront: 'Ärmelnaht', underBack: 'Ärmelnaht', neck: 'Halsausschnitt', placketSide: 'Knopfleiste', rib: 'Bündchen', waist: 'Taille', centre: 'Mittelnaht', slit: 'Schlitz', low: 'Gekräuselter Streifen', top: 'Kräuseln' },
   },
 
@@ -142,7 +142,7 @@ export const de: Dict = {
     guide: 'Nähanleitung', guideHint: 'PDF mit Bildern', svg: 'Zeichnung (SVG)', svgHint: 'Für Schneideplotter und Zeichenprogramme',
     making: 'Datei wird vorbereitet', failed: 'Die Datei konnte nicht gespeichert werden. Bitte versuche es noch einmal.', declined: 'Die Datei wurde nicht gespeichert.',
     errorsFirst: 'Löse zuerst die rot markierten Punkte. Sonst lässt sich das Kleidungsstück nicht nähen oder anziehen.',
-    toile: 'Nähe zuerst ein Probeteil aus günstigem Stoff. Die App rechnet mit Maßen, und erst beim Tragen merkst du, wie es wirklich sitzt.',
+    toile: 'Nähe zuerst ein Probeteil aus günstigem Stoff. Die Schnitte sind aus Maßen berechnet und noch nicht probegenäht. Das gilt vor allem für Sakkos, Korsetts und Schuhe.',
     need: 'Das brauchst du', cutting: 'Zuschneiden', steps: 'Schritt für Schritt',
     fabric: (len, w, sweat) => `${len} m ${sweat ? 'Sweatstoff (French Terry oder angeraut)' : 'Jersey'}, ${w} cm breit`, fabricMore: (s) => `Maschenware, die sich in der Breite etwa ${s} % dehnt. Vor dem Zuschneiden waschen: 5 % Einlaufen sind eingerechnet.`,
     ribbing: (w, h) => `Bündchenstoff, ${w} cm breit × ${h} cm`, interfacing: (n) => `Leichte dehnbare Vlieseline, ${n} cm`, buttons: (n, mm) => `${n} ${n === 1 ? 'Knopf' : 'Knöpfe'}, ${mm} mm`,

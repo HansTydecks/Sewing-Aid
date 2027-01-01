@@ -41,13 +41,13 @@ const headFlat = (H: number, high: number, puff = 1): Pt[] => whole([pt(0, -high
 /** Hand outline seen from above: wrist at y = 0, fingers downwards. fingers 0 makes a mitten. */
 function hand(b: Build, cuff: number, ease: number, fingers: 'all' | 'none' | 'mitten'): Pt[] {
   const k = b.w.hand / 185, W = 43 * k + ease, wr = 33 * k + ease, L = b.w.hand
-  const thumb = [pt(-W, L * 0.3), pt(-W - 20 * k - ease, L * 0.42), pt(-W - 27 * k - ease, L * 0.6), pt(-W - 20 * k, L * 0.68), pt(-W - 7 * k, L * 0.62), pt(-W - 2, L * 0.5)]
+  const out = -W - 27 * k - ease, thumb = [...bezier(pt(-W, L * 0.28), pt(-W - 10 * k, L * 0.35), pt(out, L * 0.42), pt(out, L * 0.57), 10), ...bezier(pt(out, L * 0.57), pt(out, L * 0.72), pt(-W - 7 * k, L * 0.72), pt(-W - 2, L * 0.5), 14).slice(1)]
   const start = [pt(-wr, -cuff), pt(-wr, 0), pt(-W + 2, L * 0.2)], end = [pt(W, L * 0.36), pt(wr, 0), pt(wr, -cuff)]
   if (fingers === 'mitten') return [...start, ...thumb, ...bezier(pt(-W, L * 0.56), pt(-W, L * 1.06), pt(W * 1.05, L * 1.1), pt(W, L * 0.56), 24), ...end]
   if (fingers === 'none') return [...start, pt(-W, L * 0.3), pt(-W - 20 * k - ease, L * 0.42), pt(-W - 21 * k - ease, L * 0.5), pt(-W - 3, L * 0.51), pt(-W, L * 0.56), pt(W, L * 0.56), ...end]
-  const tips = [0.93, 1.0, 0.95, 0.79], out: Pt[] = [], fw = (2 * W) / 4, gap = 2
-  tips.forEach((t, i) => { const x0 = -W + i * fw + (i ? gap : 0), x1 = -W + (i + 1) * fw - (i < 3 ? gap : 0), y0 = L * (i === 3 ? 0.53 : 0.55), y1 = L * t + 2; out.push(pt(x0, y0), pt(x0 + 1, y1 - 9 * k), pt(x0 + 5 * k, y1 - 2), pt((x0 + x1) / 2, y1), pt(x1 - 5 * k, y1 - 2), pt(x1 - 1, y1 - 9 * k), pt(x1, y0)) })
-  return [...start, ...thumb, ...out, ...end.slice(0)]
+  const tips = [0.93, 1.0, 0.95, 0.79], nails: Pt[] = [], fw = (2 * W) / 4, gap = 2
+  tips.forEach((t, i) => { const x0 = -W + i * fw + (i ? gap : 0), x1 = -W + (i + 1) * fw - (i < 3 ? gap : 0), y0 = L * (i === 3 ? 0.53 : 0.55), y1 = L * t + 2; nails.push(pt(x0, y0), ...bezier(pt(x0 + 1, y1 - 11 * k), pt(x0 + 1, y1 + 3 * k), pt(x1 - 1, y1 + 3 * k), pt(x1 - 1, y1 - 11 * k), 10), pt(x1, y0)) })
+  return [...start, ...thumb, ...nails, ...end]
 }
 function gloves(b: Build, cuff: number, fingers: 'all' | 'none' | 'mitten', ease: number, lift: number) {
   const pts = hand(b, cuff, ease, fingers), up = cuff > b.w.armLength * 0.25 ? pts.map((p) => (p.y < -20 ? pt(p.x * 1.55, p.y) : p)) : pts

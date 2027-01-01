@@ -152,13 +152,13 @@ export class Build {
   private fit() {
     const room = this.fabric / 2 - 5
     for (const p of this.pieces) {
-      const b = bounds(cutLine(p)), w = b.x1 - (p.fold ? 0 : b.x0), h = b.y1 - b.y0
+      const b = bounds(cutLine(p)), w = b.x1 - (p.fold ? 0 : b.x0)
       if (p.fold && w > room) {
         p.edges = p.edges.map((e) => (e.name === p.fold ? { ...e, name: 'centre', sa: this.o.sa } : e)); p.fold = undefined
         p.cut = p.cut.map((c) => ({ ...c, count: c.count * 2, pair: true }))
         this.middle.push(p.name!)
         if (w + this.o.sa > this.fabric - 10) this.wide(p, w - this.fabric)
-      } else if (!p.fold && Math.min(w, h) > this.fabric - 10) this.wide(p, Math.min(w, h) - this.fabric)
+      } else if (!p.fold && w > this.fabric) this.wide(p, w - this.fabric + 10)
     }
     if (this.joins) this.steps.push({ at: 2, id: 'joins', title: ['Join the long strips', 'Lange Streifen zusammensetzen'], text: [['Some strips are longer than your fabric is wide, so they are cut in several parts. Sew their short ends together first and press the seams open.', 'Einige Streifen sind länger als dein Stoff breit ist und werden in Teilen zugeschnitten. Zuerst die kurzen Enden zusammennähen und die Nähte auseinanderbügeln.']] })
     if (this.middle.length) this.steps.push({ at: 3, id: 'middle', title: ['Close the middle seams', 'Mittelnähte schließen'], text: [[`Too wide for folded fabric, so they get a seam down the middle: ${this.middle.map((n) => n[0]).join(', ')}. Sew the two halves together and press the seam open.`, `Zu breit für gefalteten Stoff, deshalb mit Naht in der Mitte: ${this.middle.map((n) => n[1]).join(', ')}. Die beiden Hälften zusammennähen und die Naht auseinanderbügeln.`]] })
