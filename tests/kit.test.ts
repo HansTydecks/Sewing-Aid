@@ -4,7 +4,7 @@ import { draftOf, BASES, guideOf } from '../src/garments'
 import { CATALOGUE, GARMENTS, entryOf, itemsOf } from '../src/garments/catalogue'
 import type { KitDraft } from '../src/garments/kit/build'
 import { dicts } from '../src/i18n'
-import { area, bounds, firstCrossing } from '../src/pattern/geom'
+import { area, bounds, firstCrossing, length } from '../src/pattern/geom'
 import { cutLine, outline } from '../src/pattern/piece'
 
 const body = (figure: Figure, height: number, chest: number, waist: number, hip: number) => measurementsOf({ id: '', name: '', figure, measured: {}, required: { height, chest, waist, hip } })
@@ -63,5 +63,23 @@ describe('garments of the construction kit', () => {
         expect(new Set(g.cutting.plan.placed.map((p) => p.id)), who).toEqual(new Set(d.pieces.filter((p) => p.cut.some((c) => c.cloth === 'main')).map((p) => p.id)))
       }
     })
+  })
+  const draw = (e: (typeof kit)[number]) => draftOf('kit', { tshirt: BASES.tshirt.defaults, skirt: BASES.skirt.defaults, kit: { ...BASES.kit.defaults, ...(e.preset as object) } }, people[0], 150) as KitDraft
+  const of = (d: KitDraft, piece: string, edge: string) => d.pieces.find((p) => p.id === piece)?.edges.find((e) => e.name === edge)
+  it('a shawl collar grows out of the front', () => {
+    const all = kit.map(draw).filter((d) => d.options.collar === 'shawl' && d.options.kind === 'top')
+    expect(all.length).toBeGreaterThan(2)
+    for (const d of all) expect(of(d, 'front', 'centreCollar'), d.options.garment).toBeTruthy()
+  })
+  it('the band of a wrapped front is as long as the edge it is sewn to, pulled slightly round the neck', () => {
+    const all = kit.map(draw).filter((d) => d.options.collar === 'band' && d.options.front === 'wrap')
+    expect(all.length).toBeGreaterThan(2)
+    for (const d of all) {
+      const edge = length(of(d, 'front', 'neckline')!.pts) + length(of(d, 'front', 'front')!.pts) + length(of(d, 'back', 'neckline')!.pts)
+      // Long bands are cut in several parts.
+      const strip = d.pieces.find((p) => p.id === 'neckBand')!, band = length(strip.edges.find((e) => e.name === 'top')!.pts) * strip.cut[0].count
+      expect(band / edge, d.options.garment).toBeGreaterThan(0.93)
+      expect(band / edge, d.options.garment).toBeLessThan(1.01)
+    }
   })
 })

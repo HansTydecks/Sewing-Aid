@@ -23,6 +23,8 @@ export interface Upper {
   /** Half widths of the front and back at the lower edge, and lengths of half the neckline. */
   bottom: { front: number; back: number }
   neckLen: { front: number; back: number }
+  /** Edge of the upper front beyond the middle, from the hem up to where both fronts meet. */
+  over: Pt[]
   ext: number; split: boolean; breakY: number
   sideAt: (y: number) => number
   front: Pt[]; buttonsTo: number
@@ -60,7 +62,16 @@ export function upper(b: Build, joined: boolean): Upper {
   // Where a lapel, shawl or wrap starts to fold back.
   const breakY = o.front === 'wrap' ? Math.min(waistY - 15 * s, endY - 20 * s) : clamp(bust + (o.front === 'double' ? 20 : 45) + o.neckDrop, bust - 120 * s, endY - 40 * s)
   const vFront = o.front === 'wrap' || low
-  const neckFront = vFront ? breakY : clamp(neckHalf + (12 + L * 4) * s + (boat ? -14 * s : 0) + o.neckDrop, neckP.y + 12 * s, Math.min(waistY - 40 * s, endY - 30 * s))
+  const ext = o.front === 'buttons' ? Math.max(12 * s, o.buttonSize / 2 + 7 + L * 3) : o.front === 'double' ? 72 * s : o.front === 'wrap' ? Math.min(wide / 4 - 15, 150 * s) : 0
+  /** The front edge from where it folds back, beyond the middle, up to the neck; drop moves its lower end down. */
+  const slantLine = (drop: number): Pt[] => {
+    const c = pt(-ext, breakY + drop)
+    if (o.front === 'wrap' && !low) return bezier(c, pt(-ext * 0.5, lerp(pt(0, c.y), neckP, 0.25).y), pt(neckX * 0.6, lerp(pt(0, c.y), neckP, 0.62).y), neckP, 30)
+    return bezier(c, lerp(c, neckP, 0.33), add(lerp(c, neckP, 0.7), pt(-4 * s, 4 * s)), neckP, 32)
+  }
+  // Both fronts meet where this edge crosses the middle; the rest of it lies on the other front.
+  const slant = vFront ? slantLine(0) : [], past = slant.findIndex((p) => p.x >= 0), meet = vFront ? (past > 0 ? lerp(slant[past - 1], slant[past], -slant[past - 1].x / (slant[past].x - slant[past - 1].x)) : slant[0]) : pt(0, 0)
+  const neckFront = vFront ? meet.y : clamp(neckHalf + (12 + L * 4) * s + (boat ? -14 * s : 0) + o.neckDrop, neckP.y + 12 * s, Math.min(waistY - 40 * s, endY - 30 * s))
   const neckBack = Math.max(NAPE * s + o.neckDrop * 0.1, neckP.y + 5 * s)
 
   // ---- Armhole and sleeve
@@ -115,7 +126,8 @@ export function upper(b: Build, joined: boolean): Upper {
   }
   const neckLine = (front: boolean): Pt[] => {
     const d = front ? neckFront : neckBack, c = pt(0, d), h = d - neckP.y, perp = unit(pt(-(shoulder.y - neckP.y), Math.max(1, shX - neckX)))
-    if (front && (o.neck === 'v' || vFront)) return bezier(c, lerp(c, neckP, 0.33), add(lerp(c, neckP, 0.7), pt(-4 * s, 4 * s)), neckP, 32)
+    if (front && vFront) return [pt(0, meet.y), ...slant.slice(past).filter((p) => p.x > 0.5)]
+    if (front && o.neck === 'v') return bezier(c, lerp(c, neckP, 0.33), add(lerp(c, neckP, 0.7), pt(-4 * s, 4 * s)), neckP, 32)
     if (front && o.neck === 'square') return [c, pt(neckX - 6 * s, d), neckP]
     return bezier(c, pt(neckX * (front ? 0.58 : 0.66), d), add(neckP, mul(perp, h * (front ? 0.52 : 0.45))), neckP, 32)
   }
@@ -176,7 +188,6 @@ export function upper(b: Build, joined: boolean): Upper {
 
   // ---- Front opening
   const split = !['plain', 'placket'].includes(o.front), buttonsOn = o.front === 'buttons' || o.front === 'double'
-  const ext = o.front === 'buttons' ? Math.max(12 * s, o.buttonSize / 2 + 7 + L * 3) : o.front === 'double' ? 72 * s : o.front === 'wrap' ? Math.min(wide / 4 - 15, 150 * s) : 0
   const shirtBand = o.front === 'buttons' && L === 0 && !low
   const faced = split && !shirtBand && o.front !== 'zip' && !(knit && o.front !== 'wrap')
   const fy = (y: number) => y + lowBy
@@ -194,9 +205,9 @@ export function upper(b: Build, joined: boolean): Upper {
     if (away) { const a = side[side.length - 1], q = awayLine(a.x, lowBy); bot.pts = [a, q[0]]; end.y = q[q.length - 1].y; top.push(bot, curve('tails', q, 15, true)) }
     const last = away ? [] : [bot]
     if (roundFront && opens && !away) { const from = lerp(side[side.length - 1], pt(0, fy(endY)), 0.25); return { edges: [...top, hem([side[side.length - 1], from]), curve('neckline', bezier(from, pt(0, fy(endY)), pt(-4, depth * 0.9), neckP, 30), sa)] } }
-    if (o.front === 'wrap') return { edges: [curve('neckline', bezier(pt(-ext, breakY + lowBy), pt(-ext * 0.5, lerp(pt(0, breakY + lowBy), neckP, 0.25).y), pt(neckX * 0.6, lerp(pt(0, breakY + lowBy), neckP, 0.62).y), neckP, 30), sa), ...top, bot, line('front', end, pt(-ext, breakY + lowBy), sa)] }
+    if (o.front === 'wrap' && !low) return { edges: [curve('neckline', slantLine(lowBy), sa), ...top, bot, line('front', end, pt(-ext, breakY + lowBy), sa)] }
     if (low) {
-      const B = pt(-ext, breakY), roll = unit(sub(pt(neckX - 16 * s, neckP.y - 8 * s), B)), n = pt(roll.y, -roll.x), lw = (o.collar === 'shawl' ? 62 : 78) * s * (o.collarH / 40)
+      const B = pt(-ext, breakY + (breakY > dartY ? lowBy : 0)), roll = unit(sub(pt(neckX - 16 * s, neckP.y - 8 * s), B)), n = pt(roll.y, -roll.x), lw = (o.collar === 'shawl' ? 62 : 78) * s * (o.collarH / 40)
       const gorge = pt(neckX - 10 * s, neckP.y + 48 * s)
       if (o.collar === 'shawl') {
         // The collar grows out of the front and carries on round the back of the neck.
@@ -326,8 +337,8 @@ export function upper(b: Build, joined: boolean): Upper {
     }
   }
 
-  const neckLen = { front: length(nf), back: length(nb) }
-  const u: Upper = { shell, seams, waistY, endY, depth, neckP, shoulder, neckFront, neckBack, bottom, neckLen, ext, split, breakY, sideAt: widthAt, front: nf, buttonsTo: endY }
+  const neckLen = { front: o.front === 'wrap' ? length(slantLine(lowBy)) : length(nf), back: length(nb) }
+  const u: Upper = { shell, seams, waistY, endY, depth, neckP, shoulder, neckFront, neckBack, bottom, neckLen, ext, split, breakY, over: vFront && ext ? [pt(-ext, endY), ...slant.slice(0, past), pt(0, meet.y)] : [], sideAt: widthAt, front: nf, buttonsTo: endY }
 
   // ---- The garment laid flat
   const outline = [...nf, shoulder, ...af.slice(1), ...sideF.slice(1), ...(away ? awayLine(sideF[sideF.length - 1].x, 0) : bottomLine(sideF).slice(1))], backTop = [...nb, shoulder, ...ab.slice(1), ...sideB.slice(1), ...bottomLine(sideB).slice(1)]
@@ -340,7 +351,8 @@ export function upper(b: Build, joined: boolean): Upper {
   }
   const front: Flat = { poly: whole(outline), fill: 'right', lines: [] }
   if (split && !vFront) front.lines!.push([pt(0, neckFront), pt(0, endY)])
-  if (o.front === 'wrap') front.lines!.push([neckP, pt(-Math.min(ext, half(true) - 10), breakY), pt(-Math.min(ext, half(true) - 10), endY)], [flipX([neckP])[0], pt(0, breakY)])
+  const onTop = o.overlap === 'left' ? 1 : -1
+  if (o.front === 'wrap') { const edge = (low ? u.over.slice(0, 2) : u.over).map((p) => pt(p.x * onTop, p.y)); front.lines!.push(edge); b.extra({ k: 'line', panel: 'front', pts: edge, seam: true }) }
   b.flat.push(front)
   if (ribH && shell.waistband) { const x = hemWidth / 4; b.flat.push({ poly: [pt(-bottom.front, endY), pt(bottom.front, endY), pt(x, endY + ribH), pt(-x, endY + ribH)], fill: o.hem === 'rib' ? 'rib' : 'right' }) }
 

@@ -44,10 +44,11 @@ export function collar(b: Build, u: Upper) {
   if (o.collar === 'band') {
     const h = H
     if (u.split) {
-      const down = u.endY - u.neckFront, half = L * 0.95 + down
+      const wrap = o.front === 'wrap', down = u.endY - (wrap ? u.breakY : u.neckFront), half = L * 0.95 + down
       b.strip('neckBand', ['Front and neck band', 'Blende für Front und Hals'], half, 2 * h, { fold: 'fold', crease: true, cloth: knit ? 'rib' : 'main', notches: [{ edge: 'top', at: u.neckLen.back * 0.95 }] })
       both('front', [...nf, ...beside(nf, () => -h * 0.9).reverse()])
-      if (!free) b.extra({ k: 'patch', panel: 'front', poly: [pt(-h / 2, u.neckFront), pt(h / 2, u.neckFront), pt(h / 2, u.endY), pt(-h / 2, u.endY)], tint: 'trim', lift: 3 })
+      if (wrap) { const path = [...u.over, ...nf.slice(1)], q = [...path, ...beside(path, () => -h * 0.9).reverse()]; b.extra({ k: 'patch', panel: 'front', poly: o.overlap === 'left' ? q : flipX(q), tint: 'trim', lift: 4.5 }) }
+      else if (!free) b.extra({ k: 'patch', panel: 'front', poly: [pt(-h / 2, u.neckFront), pt(h / 2, u.neckFront), pt(h / 2, u.endY), pt(-h / 2, u.endY)], tint: 'trim', lift: 3 })
       both('back', [...nb, ...beside(nb, () => -h * 0.9).reverse()])
     } else {
       const ratio = o.neck === 'v' ? 0.93 : knit ? 0.86 : 0.97
@@ -103,9 +104,9 @@ export function collar(b: Build, u: Upper) {
   if (o.collar === 'lapel' || o.collar === 'shawl') {
     const B = pt(-u.ext, u.breakY), R = pt(u.neckP.x - 16 * s, u.neckP.y - 8 * s), roll = unit(sub(R, B)), n = pt(roll.y, -roll.x), lw = (o.collar === 'shawl' ? 62 : 78) * s * (H / 40), G = pt(u.neckP.x - 10 * s, u.neckP.y + 48 * s), onS = lerp(u.neckP, u.shoulder, 0.42), side = o.overlap === 'left' ? 1 : -1
     const fall = 46 * s * (H / 40), backPoly = [...nb, onS, ...bezier(onS, pt(onS.x * 0.8, u.neckBack + fall), pt(onS.x * 0.4, u.neckBack + fall), pt(0, u.neckBack + fall), 16).slice(1)]
-    both('back', backPoly)
+    both('back', backPoly, 'trim', 6)
     let front: Pt[][]
-    if (o.collar === 'shawl') front = [[pt(0, u.breakY), ...bezier(B, add(B, add(mul(roll, 90 * s), mul(n, -lw * 0.9))), add(onS, pt(8 * s, 70 * s)), onS, 24), u.neckP, lerp(R, B, 0.02)]]
+    if (o.collar === 'shawl') front = [[...bezier(B, add(B, add(mul(roll, 90 * s), mul(n, -lw * 0.9))), add(onS, pt(8 * s, 70 * s)), onS, 24), u.neckP, lerp(R, B, 0.02)]]
     else {
       const tip = add(add(B, mul(roll, length([B, G]) * 0.93)), mul(n, -lw)), notch = lerp(G, tip, 0.55), cw = add(notch, add(mul(roll, 34 * s), mul(n, -14 * s)))
       front = [[B, ...bezier(B, add(B, add(mul(roll, 40 * s), mul(n, -6 * s))), lerp(tip, B, 0.35), tip, 16), G, R], [u.neckP, G, notch, cw, onS]]
@@ -113,7 +114,8 @@ export function collar(b: Build, u: Upper) {
       b.piece('collar', [curve('outer', c.outer, sa), line('point', c.point[0], c.point[1], sa), curve('neck', c.neck, sa), line('fold', c.fold[0], c.fold[1], 0)], { name: ['Collar', 'Kragen'], fold: 'fold', cut: [{ cloth: 'main', count: 2 }, { cloth: 'interfacing', count: 1 }], notches: [{ edge: 'neck', at: cl - u.neckLen.back }], labelAt: pt(cl * 0.5, 38 * s), grain: [pt(cl * 0.15, 12), pt(cl * 0.15, 60 * s)] })
     }
     // Lapels of both fronts; the one that lies on top is drawn higher.
-    for (const k of [side, -side]) front.forEach((p, i) => { const q = p.map((v) => pt(Math.max(v.x, k === side ? -u.ext : 0), v.y)); b.extra({ k: 'patch', panel: free ? (k > 0 ? 'frontR' : 'frontL') : 'front', poly: k > 0 ? q : flipX(q), tint: 'trim', lift: (k === side ? 4 : 3) + i }) })
+    const under = (y: number) => { const i = u.over.findIndex((v) => v.y <= y); return y <= u.neckFront || i < 1 ? 0 : -lerp(u.over[i], u.over[i - 1], (y - u.over[i].y) / Math.max(1e-6, u.over[i - 1].y - u.over[i].y)).x }
+    for (const k of [side, -side]) front.forEach((p, i) => { const q = (k === side ? p : p.flatMap((v, j) => Array.from({ length: 12 }, (_, t) => lerp(v, p[(j + 1) % p.length], t / 12)))).map((v) => pt(Math.max(v.x, k === side ? -u.ext : under(v.y)), v.y)); b.extra({ k: 'patch', panel: free ? (k > 0 ? 'frontR' : 'frontL') : 'front', poly: k > 0 ? q : flipX(q), tint: 'trim', lift: (k === side ? 8 : 6) + i * 1.5 }) })
     b.step(at, 'collar', o.collar === 'shawl' ? ['Close the shawl collar', 'Schalkragen schließen'] : ['Make the collar', 'Kragen nähen'], o.collar === 'shawl' ? [['Lay the fronts right sides together at the collar extensions and sew the centre back seam of the collar. Do the same with the front facings.', 'Die Vorderteile an den Kragenverlängerungen rechts auf rechts legen und die hintere Mittelnaht des Kragens nähen. Mit den Belegen genauso.'], ['Clip into the corner at the neck point and sew the lower edge of the collar to the back neckline.', 'Am Halspunkt bis zur Ecke einschneiden und die Kragenunterkante an den hinteren Ausschnitt nähen.']] : [['Iron interfacing to one collar piece and to both front facings.', 'Vlieseline auf ein Kragenteil und beide vorderen Belege bügeln.'], ['Sew one collar piece to the neckline of the garment, the other to the neckline of the facings, up to the mark where collar and lapel meet.', 'Ein Kragenteil an den Ausschnitt des Kleidungsstücks nähen, das andere an den Ausschnitt der Belege, bis zur Markierung, an der Kragen und Revers zusammentreffen.'], ['Lay both right sides together. Sew the collar from notch to notch, then each lapel and front edge down to the hem.', 'Beide rechts auf rechts legen. Den Kragen von Einschnitt zu Einschnitt nähen, dann jedes Revers und die vordere Kante bis zum Saum.'], ['Trim the corners, turn and press. Roll the seam slightly to the underside so that it does not show.', 'Ecken zurückschneiden, wenden und bügeln. Die Naht etwas zur Unterseite rollen, damit sie nicht zu sehen ist.']], { pieces: o.collar === 'shawl' ? ['front', 'frontFacing'] : ['collar', 'front'], edges: ['centreCollar', 'neck', 'neckline', 'lapel', 'roll'] })
     const collarTop = whole([pt(0, u.neckBack - 12), u.neckP, onS, pt(u.neckP.x, u.neckP.y - 14 * s), pt(0, u.neckP.y - 10 * s)])
     b.flat.push({ poly: collarTop, fill: 'right' })
