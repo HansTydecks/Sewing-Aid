@@ -100,8 +100,7 @@ export const CATALOGUE: Category[] = SOURCE.trim().split('\n').map((l) => {
     const n = two(x)
     if (isStyle(n.en)) return { ...n, lingerie: true, base: 'tshirt', preset: { garment: n.en } }
     if (PRESETS[n.en]) return { ...n, base: 'tshirt', preset: { ...STYLE, ...PRESETS[n.en], garment: n.en } }
-    // Keep unfinished construction kit presets out of the published catalogue.
-    if (import.meta.env.VITE_PREVIEW_KIT === 'true' && KIT[n.en]) return { ...n, base: 'kit', preset: { ...KIT[n.en], garment: n.en } }
+    if (KIT[n.en]) return { ...n, base: 'kit', preset: { ...KIT[n.en], garment: n.en } }
     return SKIRTS[n.en] ? { ...n, base: 'skirt', preset: { ...SKIRT_STYLE, ...SKIRTS[n.en], garment: n.en } } : n
   }) }
 })

@@ -12,6 +12,8 @@ import { Stage } from './stage'
 import { entryOf } from '../garments/catalogue'
 import type { Worn } from './useGarment'
 
+/** Shapes that are worn over the hair. */
+const OVER_HAIR = new Set(['dome', 'flatcap', 'brim', 'beret', 'puff', 'pill', 'beanie', 'cone', 'bonnet', 'turban', 'scarf', 'balaclava', 'drape', 'hood', 'veil', 'mortar'])
 type Mode = 'fabric' | 'fit' | 'body'
 type View = 'front' | 'side' | 'back'
 
@@ -49,6 +51,8 @@ export function FittingRoom({ worn, tape }: { worn: Worn; tape: MeasureKey | nul
     const figure=fit.body.m.figure
     a.update(fit.data,fit.body.body,{...person,figure}).catch(()=>setBroken(true))
   }, [fit.body,fit.data,person.hair,person.hairColour])
+  const hidden = step !== 'person' && mode !== 'body' && !!shown && (shown.options.collar === 'hood' || (!!shown.scene.form && OVER_HAIR.has(shown.scene.form.name)))
+  useEffect(() => { stage.current?.appearance.cover(hidden) }, [hidden])
   useEffect(() => { stage.current?.appearance.tone(person.tone) },[person.tone])
   useEffect(() => {
     stage.current?.appearance.dress(step==='design'?lingerie:undefined, look, fit.body?.m.figure ?? person.figure)

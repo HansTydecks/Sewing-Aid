@@ -115,6 +115,8 @@ export class Appearance {
   readonly group = new T.Group()
   private generation = 0
   private activeFigure?: Person['figure']
+  private hair?: T.Mesh
+  private covered = false
   private uniforms = {
     levels: { value: new T.Vector4() },
     cup: { value: new T.Vector4() },
@@ -151,8 +153,15 @@ export class Appearance {
     this.skin.color.multiply(new T.Color(1 / ref.r, 1 / ref.g, 1 / ref.b))
     this.redraw()
   }
+  /** Hats, hoods and veils cover the hair: it is a style of its own and knows nothing about them. */
+  cover(on: boolean) {
+    this.covered = on
+    if (this.hair) this.hair.visible = !on
+    this.redraw()
+  }
   clear() {
     this.generation++
+    this.hair = undefined
     this.group.traverse((o) => {
       if (o instanceof T.Mesh) {
         o.geometry.dispose()
@@ -222,6 +231,7 @@ export class Appearance {
       })
       const mesh = new T.Mesh(attachment(buf, p), mat)
       mesh.castShadow = hairPiece
+      if (hairPiece) { this.hair = mesh; mesh.visible = !this.covered }
       this.group.add(mesh)
     }
     this.redraw()
