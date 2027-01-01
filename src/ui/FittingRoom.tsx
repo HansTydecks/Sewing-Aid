@@ -24,7 +24,7 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
   const host = useRef<HTMLDivElement>(null), stage = useRef<Stage | null>(null), garment = useRef<GarmentView | null>(null)
   const [broken, setBroken] = useState(false), [modes, setModes] = useState<Record<string, Mode>>({ person: 'body', shirt: 'fabric' })
   const [view, setView] = useState<View>('front'), [whole, setWhole] = useState(true)
-  const { fit, person, draft, m } = shirt, mode = modes[step] ?? 'fabric'
+  const { fit, person, draft, m } = shirt, mode = 'cups' in draft ? 'body' : modes[step] ?? 'fabric'
 
   useEffect(() => {
     try { stage.current = new Stage(host.current!); garment.current = new GarmentView(); stage.current.garment.add(garment.current.group) }
@@ -65,7 +65,7 @@ export function FittingRoom({ shirt, tape }: { shirt: Shirt; tape: MeasureKey | 
   return (
     <section className="room" aria-label={t.view.label}>
       <div ref={host} className="stage" role="img" aria-label={t.view.alt(person.name || t.people.unnamed, entryOf(draft.options.garment)[lang])} />
-      <div className="over top">
+      <div className="over top" hidden={'cups' in draft}>
         <Choice hideLabel label={t.view.label} value={mode} onChange={(v) => setModes({ ...modes, [step]: v })}
           options={[{ id: 'fabric', name: t.view.fabric }, { id: 'fit', name: t.view.fit }, { id: 'body', name: t.view.body }]} />
       </div>

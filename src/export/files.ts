@@ -9,7 +9,7 @@ import { buildGuide } from '../garments/tshirt/guide'
 import { cm, type Dict } from '../i18n'
 import { pt } from '../pattern/geom'
 
-export interface Job { /** What the garment is called, in the reader's language. */ name: string; t: Dict; lang: Lang; draft: TshirtDraft; m: Measurements; owner: string; date: string; paper: Paper; machine: Machine; fabricWidth: number; allowance: boolean }
+export interface Job { /** What the garment is called, in the reader's language. */ name: string; t: Dict; lang: Lang; draft: TshirtDraft | import('../garments/lingerie/draft').LingerieDraft; m: Measurements; owner: string; date: string; paper: Paper; machine: Machine; fabricWidth: number; allowance: boolean }
 
 const PAPER: Record<Paper, [number, number]> = { a4: [210, 297], letter: [215.9, 279.4] }
 const MARGIN = 10

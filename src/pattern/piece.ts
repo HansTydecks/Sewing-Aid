@@ -16,8 +16,8 @@ export type Mark =
   | { kind: 'buttonhole'; at: Pt; len: number; vertical: boolean }
   | { kind: 'line'; from: Pt; to: Pt; label?: string }
 
-export type PieceId = 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband'
-export type Cloth = 'main' | 'rib' | 'interfacing'
+export type PieceId = 'innerCup' | 'outerCup' | 'gusset' | 'front' | 'back' | 'sleeve' | 'neckband' | 'collar' | 'placket' | 'waistband' | 'cuff' | 'armband'
+export type Cloth = 'lining' | 'main' | 'rib' | 'interfacing'
 
 export interface Piece {
   id: PieceId

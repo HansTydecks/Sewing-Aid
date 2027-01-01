@@ -92,6 +92,10 @@ export const en = {
   },
 
   checks: {
+    cupSpace: () => 'Check underbust, cup base and gap. Both cups must fit across the front of the band.',
+    cupStretch: () => 'Choose fabric with at least 25% crosswise stretch for these cups.',
+    riseShape: () => 'Check the top circumference, gusset and rise against the hip measurement.',
+    hipStretch: () => 'The top must stretch over the hips. Increase stretch or reduce negative ease.',
     title: 'Worth knowing', ok: 'Everything fits together.',
     armholeLowered: (v: Record<string, string>) => `The armhole sits ${v.by} cm lower than usual so that the sleeve fits round the arm.`,
     sleeveMin: (v: Record<string, string>) => `The sleeve cannot be shorter than ${v.length} cm with this armhole.`,
@@ -110,14 +114,14 @@ export const en = {
   pattern: {
     title: 'Your pattern', hint: 'Drawn to scale. One square is 5 cm. Tap a piece to see it larger.',
     allowance: 'Show seam allowance', all: 'All pieces', sizes: 'Finished garment',
-    size: { chest: 'Chest', waist: 'Waist', hip: 'Hips', length: 'Length', sleeve: 'Sleeve', upperArm: 'Sleeve width', cuff: 'Sleeve end', shoulder: 'Shoulder seam', hemWidth: 'Hem, all round' },
+    size: { band: 'Underband', cupBase: 'Cup base', cupSeam: 'Cup seam', topEdge: 'Top edge', rise: 'Total rise', legOpening: 'Leg opening', chest: 'Chest', waist: 'Waist', hip: 'Hips', length: 'Length', sleeve: 'Sleeve', upperArm: 'Sleeve width', cuff: 'Sleeve end', shoulder: 'Shoulder seam', hemWidth: 'Hem, all round' },
     bodyCol: 'Body', shirtCol: 'Garment', allowanceOnly: 'Solid line: cut here. Dashed line: sew here.', sewOnly: 'Lines are sewing lines. Add the seam allowance when you cut.',
   },
-  piece: { front: 'Front', back: 'Back', sleeve: 'Sleeve', neckband: 'Neckband', collar: 'Collar', placket: 'Placket strip', waistband: 'Hem ribbing', cuff: 'Cuff', armband: 'Armhole band' },
-  cloth: { main: 'main fabric', rib: 'ribbing', interfacing: 'interfacing' },
+  piece: { innerCup: 'Inner cup', outerCup: 'Outer cup', gusset: 'Gusset', front: 'Front', back: 'Back', sleeve: 'Sleeve', neckband: 'Neckband', collar: 'Collar', placket: 'Placket strip', waistband: 'Hem ribbing', cuff: 'Cuff', armband: 'Armhole band' },
+  cloth: { lining: 'cotton lining', main: 'main fabric', rib: 'ribbing', interfacing: 'interfacing' },
   cut: (n: number, cloth: string, fold: boolean, pair: boolean) => `Cut ${n}× ${cloth}${fold ? ' on the fold' : ''}${pair ? ', mirrored' : ''}`,
   sheet: {
-    fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',
+    fold: 'Place on the fold', grain: 'Grainline', hem: 'Hem fold', foldLine: 'Fold line', bound: '6 mm at seams only', allowanceIn: (v: string) => `Seam allowance ${v} included`, allowanceOut: 'Without seam allowance',
     edges: { shoulder: 'Shoulder', armhole: 'Armhole', side: 'Side', neckline: 'Neckline', capFront: 'Front armhole', capBack: 'Back armhole', underFront: 'Underarm', underBack: 'Underarm', neck: 'Neckline', placketSide: 'Placket', rib: 'Ribbing' },
   },
 

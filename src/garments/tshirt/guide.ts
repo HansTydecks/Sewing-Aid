@@ -1,3 +1,5 @@
+import type { LingerieDraft } from '../lingerie/draft'
+import { lingerieGuide } from '../lingerie/guide'
 import type { Lang, Machine } from '../../app/store'
 import { cutting, type Cutting, type Lay } from '../../draw/layout'
 import type { Picture } from '../../draw/prims'
@@ -28,7 +30,11 @@ function lays(pieces: Piece[]): Lay[] {
   }))
 }
 
-export function buildGuide(d: TshirtDraft, t: Dict, lang: Lang, machine: Machine, fabricWidth: number): Guide {
+export function buildGuide(d: TshirtDraft | LingerieDraft, t: Dict, lang: Lang, machine: Machine, fabricWidth: number): Guide {
+  if ('cups' in d) {
+    const plan = cutting(lays(d.pieces), fabricWidth * 10)
+    return lingerieGuide(d, t, lang, machine, plan, pictures.cutting(plan, id => t.piece[id as Piece['id']], t.sew.fold), fabricLength(plan))
+  }
   const o = d.options, bare = o.sleeve === 'none', len = (mm: number, digits = 1) => `${cm(lang, mm, digits)} cm`, over = machine === 'overlocker'
   const gap = d.buttons.length > 1 ? d.buttons[1] - d.buttons[0] : 0
   const c: StepContext = {

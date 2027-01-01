@@ -2,11 +2,12 @@
 
 Made-to-measure sewing patterns with a 3D fitting. Enter a person's measurements, see them as a 3D figure wearing the garment, choose fit, length, sleeves, neckline, collar and buttons, then print the pattern with illustrated sewing steps. English and German.
 
-The app lists 398 garments. **27 are ready**, all sewn from knit fabric and drafted from one base pattern:
+The app lists 398 garments. **31 have patterns**. Four use the [lingerie drafts](LINGERIE.md) and 27 use the knit shirt base.
 
 - **Tops:** T-shirt, long-sleeved shirt, polo, henley, tank top, crop top, tunic, sweatshirt, pullover, turtleneck
 - **Dresses:** summer, mini, midi, maxi and sweater dress
-- **Underwear and nightwear:** undershirt, pyjama top, nightgown, nightshirt
+- **Underwear and lingerie:** wireless full triangle bra, plunge bralette, high briefs and bikini briefs
+- **Nightwear and layering:** undershirt, pyjama top, nightgown, nightshirt
 - **Sport and beach:** gym shirt, yoga top, compression shirt, tennis dress, football jersey, basketball jersey, rash guard, beach cover-up
 
 Each one is a starting point; every option can still be changed. Skirts, trousers, woven garments and the rest are planned.

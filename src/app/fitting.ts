@@ -25,7 +25,7 @@ export class Fitting {
   private inline = false
   private id = 0
   private timer = 0
-  private wanted: { m: Measurements; draft: TshirtDraft } | null = null
+  private wanted: { m: Measurements; draft: TshirtDraft | null } | null = null
   private running = ''
   private bodies = new Map<string, NonNullable<FittingState['body']>>()
   private listeners = new Set<() => void>()
@@ -38,7 +38,7 @@ export class Fitting {
   snapshot = () => this.state
   private set(s: Partial<FittingState>) { this.state = { ...this.state, ...s }; this.listeners.forEach((f) => f()) }
 
-  want(m: Measurements, draft: TshirtDraft) {
+  want(m: Measurements, draft: TshirtDraft | null) {
     this.wanted = { m, draft }
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => this.start(), this.state.body ? 300 : 0)
@@ -47,11 +47,16 @@ export class Fitting {
   private start() {
     const { data } = this.state, w = this.wanted
     if (!data || !w) return
-    const mk = JSON.stringify(w.m), input = drapeInput(w.draft), key = mk + shapeKey(input)
+    const mk = JSON.stringify(w.m), input = w.draft ? drapeInput(w.draft) : null, key = mk + (input ? shapeKey(input) : 'body')
     if (this.running === key) return
     const known = this.bodies.get(mk)
     if (known && this.state.body !== known) this.set({ body: known })
-    if (this.state.shirt?.key === key) {
+    if (!input && known) {
+      this.stop()
+      this.running = ''
+      return this.set({ shirt: null, busy: false, failed: null })
+    }
+    if (w.draft && this.state.shirt?.key === key) {
       // Only colours, buttons or allowances changed: the drape is still right.
       this.stop()
       this.running = ''
@@ -69,10 +74,11 @@ export class Fitting {
         this.bodies.set(mk, body)
         if (this.bodies.size > 12) this.bodies.delete(this.bodies.keys().next().value!)
         // A shirt draped on another body would not match the new one.
-        this.set({ body, shirt: null, busy: 'shirt' })
+        if (!input) { this.working = false; this.running = '' }
+        this.set({ body, shirt: null, busy: input ? 'shirt' : false })
       } else if (a.kind === 'drape') {
         // The first rough shape is only worth showing when there is nothing better on screen.
-        if (a.final || !this.state.shirt) this.set({ shirt: { draped: a.draped, draft: w.draft, key: a.final ? key : '' } })
+        if (w.draft && (a.final || !this.state.shirt)) this.set({ shirt: { draped: a.draped, draft: w.draft, key: a.final ? key : '' } })
         if (a.final) { this.working = false; this.running = ''; this.set({ busy: false }) }
       } else { this.working = false; this.running = ''; this.set({ busy: false, failed: 'fit' }) }
     }

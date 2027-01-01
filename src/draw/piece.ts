@@ -98,9 +98,9 @@ export function drawPiece(p: Piece, c: PieceContext): { prims: Prim[]; box: Box 
   const name = `${p.no}  ${t.piece[p.id]}`
   const cuts = p.cut.map((q) => t.cut(q.count, t.cloth[q.cloth], !!p.fold, !!q.pair))
   const sa = p.edges.find((e) => e.sa > 0 && !e.hem)?.sa ?? 0
-  const note = c.allowance ? t.sheet.allowanceIn(cm(c.lang, sa) + ' cm') : t.sheet.allowanceOut
+  const note = c.allowance && sa === 6 && p.edges.some(e => !e.sa && e.name !== p.fold) ? t.sheet.bound : c.allowance ? t.sheet.allowanceIn(cm(c.lang, sa) + ' cm') : t.sheet.allowanceOut
   const [left, right] = clearSpan(sewn, p), mid = p.id === 'placket' ? p.labelAt.x : (left + right) / 2
-  const most = { front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120, waistband: 220, cuff: 130, armband: 200 }[p.id], room = p.id === 'placket' ? most : Math.min(most, (right - left) * 0.94)
+  const most = { innerCup: 110, outerCup: 110, gusset: 90, front: 150, back: 150, sleeve: 220 + (z - 1) * 40, collar: 130, neckband: 150, placket: 120, waistband: 220, cuff: 130, armband: 200 }[p.id], room = p.id === 'placket' ? most : Math.min(most, (right - left) * 0.94)
   const title = big ? 9 * z : 4.2, body = big ? 4.6 * z : 2.9, angle = p.id === 'placket' ? -90 : 0
   const who = [c.owner, c.date].filter(Boolean).join(', ')
   const lines: { s: string; size: number; bold?: boolean }[] = p.id === 'placket' || /band|cuff/.test(p.id)

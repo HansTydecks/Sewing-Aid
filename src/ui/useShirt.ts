@@ -2,6 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { measurementsOf } from '../body/measurements'
 import { Fitting } from '../app/fitting'
 import { currentPerson, useApp } from '../app/store'
+import { draftLingerie, isStyle } from '../garments/lingerie/draft'
 import { draftTshirt } from '../garments/tshirt'
 
 const fitting = new Fitting(import.meta.env.BASE_URL)
@@ -12,9 +13,10 @@ export function useShirt() {
   const shape = JSON.stringify([person.figure, person.required, person.measured])
   // Renaming someone must not draft or drape again.
   const m = useMemo(() => measurementsOf(person), [shape])
-  const draft = useMemo(() => draftTshirt(m, shirt), [m, shirt])
+  const name = shirt.garment
+  const draft = useMemo(() => isStyle(name) ? draftLingerie(m, name, person.lingerie?.[name]) : draftTshirt(m, shirt), [shirt, name, m, person.lingerie])
   const fit = useSyncExternalStore(fitting.subscribe, fitting.snapshot)
-  useEffect(() => fitting.want(m, draft), [m, draft])
+  useEffect(() => fitting.want(m, 'cups' in draft ? null : draft), [m, draft])
   return { person, m, draft, fit }
 }
 export type Shirt = ReturnType<typeof useShirt>

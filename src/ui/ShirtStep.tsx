@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp } from '../app/store'
 import { entryOf } from '../garments/catalogue'
 import { checkText } from '../i18n'
+import { LingeriePanel } from './Lingerie'
 import { Catalogue } from './Catalogue'
 import { Choice, Colour, Group, Length, useText } from './controls'
 import type { Shirt } from './useShirt'
@@ -12,14 +13,25 @@ export function Checks({ shirt }: { shirt: Shirt }) {
   const { t, lang } = useText(), { checks } = shirt.draft
   return (
     <div className="checks" role="status">
-      {checks.length ? checks.map((c) => <p key={c.id} className={c.level}>{checkText(t, lang, c)}</p>) : <p className="ok">{t.checks.ok}</p>}
+      {checks.length ? checks.map((c) => <p key={c.id} className={c.level}>{checkText(t, lang, c)}</p>) : 'cups' in shirt.draft ? null : <p className="ok">{t.checks.ok}</p>}
     </div>
   )
 }
 
 export function ShirtStep({ shirt }: { shirt: Shirt }) {
-  const { t, lang } = useText(), S = t.shirt, { setShirt, set } = useApp.getState(), look = useApp((s) => s.look), { draft, m } = shirt, o = draft.options, f = draft.finished
+  const { t, lang } = useText(), S = t.shirt, { setShirt, set } = useApp.getState(), look = useApp((s) => s.look), { draft, m } = shirt, f = draft.finished
   const [list, setList] = useState(false)
+  const picker = <>
+    <h1>{S.title}</h1>
+    <button type="button" className="garment" onClick={() => setList(true)}><span>{entryOf(draft.options.garment)[lang]}</span><em>{S.all}</em></button>
+    {list && <Catalogue onClose={() => setList(false)} />}
+  </>
+  if ('cups' in draft) return <>
+    {picker}
+    <LingeriePanel d={draft} />
+    <Checks shirt={shirt} />
+  </>
+  const o = draft.options
   // Lengths are shown as they end up on the shirt; the option behind them is the change from the standard.
   const shift = (key: 'lengthAdj' | 'sleeveAdj' | 'flare' | 'neckDepthAdj' | 'neckWidthAdj', now: number, lo: number, hi: number, k = 1) => ({
     value: now, min: now + (lo - o[key]) * k, max: now + (hi - o[key]) * k, onChange: (v: number) => setShirt({ [key]: clampTo(o[key] + (v - now) / k, lo, hi) }),
@@ -30,9 +42,8 @@ export function ShirtStep({ shirt }: { shirt: Shirt }) {
   const autoGap = draft.buttons.length > 1 ? draft.buttons[1] - draft.buttons[0] : 40
   return (
     <>
-      <h1>{S.title}</h1>
-      <button type="button" className="garment" onClick={() => setList(true)}><span>{name}</span><em>{S.all}</em></button>
-      {list && <Catalogue onClose={() => setList(false)} />}
+      {picker}
+      <button type="button" className="link" onClick={() => setShirt({ garment: 'Bra' })}>{lang === 'de' ? 'Unterwäsche und Dessous' : 'Underwear and lingerie'}</button>
       <Checks shirt={shirt} />
 
       <Group title={S.fitGroup} open>
