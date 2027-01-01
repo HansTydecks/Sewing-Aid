@@ -65,7 +65,22 @@ export function meshPanels(shell: Record<string, Edge[]>, seams: Seam[], h: numb
 
 /** Finds, for each target point, its place inside a coarser mesh of the same panel. */
 export function locate(mesh: PanelMesh, targets: Pt[]): { tri: [number, number, number]; w: [number, number, number] }[] {
+  // Triangles by area of the pattern; only points just outside the mesh need the full search.
+  const CELL = 40, cells = new Map<number, [number, number, number][]>(), key = (x: number, y: number) => Math.floor(x / CELL) * 4096 + Math.floor(y / CELL)
+  for (const t of mesh.tris) {
+    const [a, b, c] = t.map((i) => mesh.points[i])
+    for (let x = Math.floor(Math.min(a.x, b.x, c.x) / CELL); x <= Math.floor(Math.max(a.x, b.x, c.x) / CELL); x++) for (let y = Math.floor(Math.min(a.y, b.y, c.y) / CELL); y <= Math.floor(Math.max(a.y, b.y, c.y) / CELL); y++) {
+      const k = key(x * CELL, y * CELL), l = cells.get(k)
+      if (l) l.push(t); else cells.set(k, [t])
+    }
+  }
   return targets.map((p) => {
+    for (const t of cells.get(key(p.x, p.y)) ?? []) {
+      const a = mesh.points[t[0]], b = mesh.points[t[1]], c = mesh.points[t[2]], d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
+      if (Math.abs(d) < 1e-9) continue
+      const u = ((b.y - c.y) * (p.x - c.x) + (c.x - b.x) * (p.y - c.y)) / d, v = ((c.y - a.y) * (p.x - c.x) + (a.x - c.x) * (p.y - c.y)) / d
+      if (Math.min(u, v, 1 - u - v) >= 0) return { tri: t, w: [u, v, 1 - u - v] as [number, number, number] }
+    }
     let best = { tri: mesh.tris[0], w: [1, 0, 0] as [number, number, number] }, score = -Infinity
     for (const t of mesh.tris) {
       const a = mesh.points[t[0]], b = mesh.points[t[1]], c = mesh.points[t[2]]

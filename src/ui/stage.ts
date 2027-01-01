@@ -1,4 +1,5 @@
-import { Motion } from './motion'
+import { Motion, type Moment } from './motion'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { Appearance } from './appearance'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -16,7 +17,10 @@ export class Stage {
   private figure = new THREE.Group()
   private lower = false
   private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>
-  readonly motion=new Motion()
+  /** Called for every moment of a movement, and when one has to be waited for. */
+  onMoment: Moment = () => {}
+  onWaiting: (waiting: boolean) => void = () => {}
+  readonly motion = new Motion(this.appearance.bones, (M, c) => this.onMoment(M, c), () => this.draw(), (w) => this.onWaiting(w))
   private queued = false
   private disposed=false
   private height = 1.7
@@ -32,20 +36,25 @@ export class Stage {
     host.appendChild(this.renderer.domElement)
     this.renderer.domElement.style.display = 'block'
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 1.5))
-    const key = new THREE.DirectionalLight(0xfff4e6, 2.6)
-    key.position.set(1.9, 3.1, 2.4)
+    // A bright room gives soft light from all sides; one large lamp models the folds.
+    const maker = new THREE.PMREMGenerator(this.renderer)
+    this.scene.environment = maker.fromScene(new RoomEnvironment(), 0.05).texture
+    this.scene.environmentIntensity = 0.3
+    maker.dispose()
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xc9b8a8, 0.3))
+    const key = new THREE.DirectionalLight(0xfff1e0, 2.5)
+    key.position.set(2.5, 2.9, 1.9)
     key.castShadow = true
     key.shadow.mapSize.set(2048, 2048)
     const c = key.shadow.camera
     c.left = -0.9; c.right = 0.9; c.top = 1.2; c.bottom = -1.2; c.near = 1; c.far = 8
     key.target.position.set(0, 1, 0)
-    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.006; key.shadow.radius = 4
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.006; key.shadow.radius = 7
     this.scene.add(key, key.target)
     const rim = new THREE.DirectionalLight(0xdfe8ff, 1.1)
     rim.position.set(-2.4, 2.2, -2)
-    rim.intensity=1.85
-    const fill=new THREE.DirectionalLight(0xffe6dd,.72)
+    rim.intensity=1.3
+    const fill=new THREE.DirectionalLight(0xffeee6,.45)
     fill.position.set(-1.6,2.1,2.8)
     this.scene.add(rim,fill)
 
@@ -63,9 +72,13 @@ export class Stage {
     this.renderer.domElement.style.touchAction = 'pan-y'
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(host)
+    document.addEventListener('visibilitychange', this.awake)
     this.look('front', false)
     this.resize()
+    if (import.meta.env.DEV) (window as unknown as { __stage: Stage }).__stage = this
   }
+
+  private awake = () => this.draw()
 
   setFigure(height:number, lower:boolean) {
     this.floor.material.color.set('#1d7161')
@@ -76,6 +89,8 @@ export class Stage {
   private zoomed = true
   /** Whether the closer view shows the lower half of the body, for skirts. */
   low = false
+  /** Heights (m) of a very close view that overrides the others. */
+  close: { from: number; to: number } | null = null
   private box: THREE.Box3 | null = null
   /** Frames this part of the scene in the closer view instead of half the figure. Tells whether that changes the picture. */
   frame(box: THREE.Box3 | null) {
@@ -91,12 +106,14 @@ export class Stage {
     this.zoomed = zoomed
     const angle = { front: 0.32, side: Math.PI / 2, back: Math.PI - 0.25 }[view]
     const close = zoomed ? this.box : null, target = new THREE.Vector3(0, this.targetY(), 0)
-    if (close) { close.getCenter(target); if (close.min.x < 0) target.x = 0 }
+    const c = this.close
+    if (c) target.y = (c.from + c.to) / 2
+    else if (close) { close.getCenter(target); if (close.min.x < 0) target.x = 0 }
     // On low screens the buttons cover a good part of the picture, so step back to keep the figure clear of them.
     const clear = 1 - 150 / Math.max(300, this.host.clientHeight || 800)
     // Small things are shown large, but with some of the figure round them.
     const tall = close ? Math.max(0.3, (close.max.y - close.min.y) * 1.22) : 0, wide = close ? Math.max(close.max.x - close.min.x, close.max.z - close.min.z) * 1.15 : 0
-    const r = close ? Math.max(tall / clear, wide / this.camera.aspect) / 2 / Math.tan((14 * Math.PI) / 180) + wide * 0.35 : Math.max(zoomed ? 2.35 : 4.35, (zoomed ? 0.84 : 1.8) / clear / 0.5) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
+    const r = c ? ((c.to - c.from) / clear / 2 / Math.tan((14 * Math.PI) / 180) + 0.14) * Math.max(1, 0.8 / this.camera.aspect) : close ? Math.max(tall / clear, wide / this.camera.aspect) / 2 / Math.tan((14 * Math.PI) / 180) + wide * 0.35 : Math.max(zoomed ? 2.35 : 4.35, (zoomed ? 0.84 : 1.8) / clear / 0.5) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
     const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls?.target ?? target))
     const to = new THREE.Spherical(r, 1.48, angle)
     const apply = (t: number) => {
@@ -135,8 +152,9 @@ export class Stage {
   dispose() {
     cancelAnimationFrame(this.anim)
     this.disposed=true
-    this.motion.dispose()
     this.watch.disconnect()
+    document.removeEventListener('visibilitychange', this.awake)
+    this.motion.dispose()
     this.controls.dispose()
     this.appearance.dispose()
     this.renderer.dispose()
@@ -157,7 +175,6 @@ export class Stage {
     requestAnimationFrame(now => {
       this.queued=false
       if(this.disposed)return
-      for(const root of [this.figure,this.tapes,this.garment])this.motion.attach(root)
       if(this.motion.advance(now))this.draw()
       this.renderer.render(this.scene, this.camera)
     })

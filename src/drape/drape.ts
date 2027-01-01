@@ -46,6 +46,8 @@ export interface DrapeInput {
   thick?: number
   /** Largest number of vertices: big garments get a slightly coarser mesh. */
   most?: number
+  /** Points of the lighter mesh for moving cloth. */
+  live?: number
 }
 
 /** A draped garment ready to draw. One vertex per panel vertex, so each panel keeps its own pattern coordinates. */
@@ -67,6 +69,36 @@ export interface Draped {
   sewn: Uint32Array
   /** The unseen form (mm) that a child's garment was fitted on. */
   form?: Float32Array
+  /** What is needed to go on calculating the cloth while the body moves. */
+  sim?: SimCloth[]
+}
+
+/** One garment as a lighter mesh for moving cloth, sewn together, at rest on the body. */
+export interface SimCloth {
+  positions: Float32Array
+  tris: Uint32Array
+  /** Flat place of every triangle corner, in metres. */
+  rest: Float32Array
+  /** Which pattern piece every triangle belongs to. */
+  panel: Uint8Array
+  soft: Float32Array
+  hem: Uint8Array
+  weight: number
+  stretch: number
+  body: number
+  gathered: boolean
+  thick: number
+  /** Points of a waistband, which keep their place on the body. */
+  held: Uint32Array
+  /** Points sewn to a garment draped before. */
+  pinned: Uint32Array
+  half: Int8Array | null
+  /** Lengths along the cloth that are known beforehand, as pairs of points; otherwise they are found on the pattern. */
+  long?: { pairs: Uint32Array; length: Float32Array }
+  /** For the panel points of the drawing: from which one on, and the three points and weights each one follows. */
+  start: number
+  tri: Uint32Array
+  bary: Float32Array
 }
 
 interface Welded { map: Uint32Array; count: number; tris: Uint32Array; rest: Float32Array; soft: Float32Array; hem: Uint8Array }
@@ -240,6 +272,8 @@ const HANG = 2.5, BEND = 0.03
 
 export interface Quality { coarse: number; fine: number }
 export const QUALITY: Quality = { coarse: 24, fine: 12 }
+/** Points of the lighter mesh for moving cloth. */
+export const LIVE_POINTS = 4200
 
 export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: Draped) => void, quality = QUALITY): Draped {
   const metres = Float32Array.from(body.positions, (v) => v / 1000)
@@ -319,8 +353,26 @@ export function drape(input: DrapeInput, d: BodyData, body: Body, onStage?: (r: 
   const settle = input.skirt ? 560 : 420
   for (let i = 0; i < settle; i++) { if (i === 250) fine.damping = 14; if (i === settle - 90 && (input.skirt || input.most)) fine.damping = 40; fine.step(1 / 600, field); steps++ }
   const shirt = finish(B, wb, fine, field, steps)
+  shirt.sim = [lighter(input, B, wb, fine, cloth, fabric)]
   if (input.stand) standUp(shirt, field)
   return input.collar ? withCollar(shirt, input.collar, field) : input.roll ? withRoll(shirt, input.roll) : shirt
+}
+
+/** Carries the settled garment over to a mesh that is small enough to be calculated live. */
+function lighter(input: DrapeInput, B: PanelMesh[], wb: Welded, fine: Cloth, area: number, fabric: Fabric): SimCloth {
+  const C = meshPanels(input.shell, input.seams, Math.max(QUALITY.fine, Math.sqrt(area / 0.866 / (input.live ?? LIVE_POINTS)))), w = weld(C, seamPairs(C, input.seams), input)
+  const offB = offsets(B), offC = offsets(C), spread = new Float32Array(C.reduce((s, p) => s + p.points.length, 0) * 3), total = wb.map.length
+  C.forEach((p, i) => locate(B[i], p.points).forEach(({ tri, w: k }, v) => { for (let c = 0; c < 3; c++) spread[(offC[i] + v) * 3 + c] = tri.reduce((s, q, j) => s + k[j] * fine.pos[wb.map[offB[i] + q] * 3 + c], 0) }))
+  const tri = new Uint32Array(total * 3), bary = new Float32Array(total * 3)
+  B.forEach((p, i) => locate(C[i], p.points).forEach(({ tri: t, w: k }, v) => { for (let c = 0; c < 3; c++) { tri[(offB[i] + v) * 3 + c] = w.map[offC[i] + t[c]]; bary[(offB[i] + v) * 3 + c] = k[c] } }))
+  const ids = (on: (p: PanelMesh) => number[]) => Uint32Array.from(new Set(C.flatMap((p, i) => on(p).map((v) => w.map[offC[i] + v]))))
+  const low = !!(input.skirt ?? input.legs)
+  return {
+    positions: merge(spread, w), tris: w.tris, rest: w.rest, panel: Uint8Array.from(C.flatMap((p, i) => p.tris.map(() => i))), soft: w.soft, hem: w.hem, weight: fabric.weight, stretch: input.stretch, body: input.body, gathered: !!input.skirt || !!input.gathered, thick: input.thick ?? 0.004,
+    held: ids((p) => (low && p.name === 'band' ? p.points.map((_, v) => v) : [])),
+    pinned: ids((p) => Object.entries(p.edges).flatMap(([k, v]) => (input.pins?.[p.name + '.' + k] ? v : []))),
+    half: input.legs ? legHalf(C, w.map, w.count) : null, start: 0, tri, bary,
+  }
 }
 
 /** How far a skirt reaches below the waist, in metres. */

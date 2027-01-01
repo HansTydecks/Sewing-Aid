@@ -1,5 +1,9 @@
 import * as THREE from 'three'
+import type { BodyData } from '../body/mesh'
+import type { Rig } from '../body/rig'
 import type { Draped } from '../drape/drape'
+import type { Picture } from '../drape/shown'
+import { Riders, type Ground } from './riders'
 import type { Drapable } from '../garments'
 import type { SkirtDraft } from '../garments/skirt/draft'
 import { isKnit } from '../garments/skirt/options'
@@ -7,7 +11,7 @@ import type { TshirtDraft } from '../garments/tshirt/draft'
 import type { KitDraft, Tint } from '../garments/kit/build'
 import { CLOTHS } from '../garments/kit/options'
 import type { BodyShape } from './bodyShape'
-import { dress, isRib, trimmed } from './kitView'
+import { dress, isRib, trimmed, type Hung } from './kitView'
 
 export type ViewMode = 'fabric' | 'fit'
 export interface GarmentColors { fabric: string; trim: string; button: string; thread: string }
@@ -21,6 +25,28 @@ export function fitValue(strain: number, gap: number, stretch: number): number {
   if (tight > 0.06) return Math.min(1, tight)
   return -Math.min(1, Math.max(0, gap - 0.008) / 0.055)
 }
+
+const STOPS = FIT_STOPS.map((s) => ({ at: s.at, c: new THREE.Color(s.color) }))
+function shade(v: number, out: Float32Array, o: number) {
+  const k = Math.max(1, STOPS.findIndex((s) => s.at >= v)), a = STOPS[k - 1], b = STOPS[k], t = (v - a.at) / (b.at - a.at)
+  out[o] = a.c.r + (b.c.r - a.c.r) * t; out[o + 1] = a.c.g + (b.c.g - a.c.g) * t; out[o + 2] = a.c.b + (b.c.b - a.c.b) * t
+}
+/** How deep every point lies in a fold: positive in valleys, negative on crests. */
+function folds(P: ArrayLike<number>, N: ArrayLike<number>, T: ArrayLike<number>, out = new Float32Array(P.length / 3)) {
+  const n = out.length, sum = new Float32Array(n), count = new Float32Array(n)
+  for (let t = 0; t < T.length; t += 3) for (let k = 0; k < 3; k++) {
+    const a = T[t + k], b = T[t + (k + 1) % 3], i = a * 3, j = b * 3, x = P[j] - P[i], y = P[j + 1] - P[i + 1], z = P[j + 2] - P[i + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6
+    sum[a] += (x * N[i] + y * N[i + 1] + z * N[i + 2]) / l; sum[b] -= (x * N[j] + y * N[j + 1] + z * N[j + 2]) / l; count[a]++; count[b]++
+  }
+  for (let i = 0; i < n; i++) sum[i] = count[i] ? sum[i] / count[i] : 0
+  // Once round the neighbours, so that single threads do not show.
+  out.fill(0)
+  for (let t = 0; t < T.length; t += 3) { const s = (sum[T[t]] + sum[T[t + 1]] + sum[T[t + 2]]) / 3; for (let k = 0; k < 3; k++) out[T[t + k]] += s }
+  count.fill(0); for (let t = 0; t < T.length; t++) count[T[t]]++
+  for (let i = 0; i < n; i++) { const v = count[i] ? out[i] / count[i] : 0; out[i] = v > 0 ? v * 3.2 : v * 0.9 }
+  return out
+}
+const BAND = /^(neckband|waistband|cuff|armband|roll)/
 
 type Point = (x: number, y: number, lift: number) => { p: THREE.Vector3; n: THREE.Vector3 }
 
@@ -44,10 +70,10 @@ export class GarmentView {
       const cut = mat === this.cutMat
       Object.assign(s.uniforms, u)
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aLine; attribute vec2 aCloth; attribute float aRib; varying vec4 vLine; varying vec2 vCloth; varying float vRib;${cut ? ' attribute float aCut; varying float vCut;' : ''}`)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLine = aLine; vCloth = aCloth; vRib = aRib;' + (cut ? ' vCut = aCut;' : ''))
+        attribute vec4 aLine; attribute vec2 aCloth; attribute float aRib; attribute float aFold; varying float vFold; varying vec4 vLine; varying vec2 vCloth; varying float vRib;${cut ? ' attribute float aCut; varying float vCut;' : ''}`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLine = aLine; vCloth = aCloth; vRib = aRib; vFold = aFold;' + (cut ? ' vCut = aCut;' : ''))
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uFit; uniform vec3 uThread; uniform float uHem; uniform float uWeave; varying vec4 vLine; varying vec2 vCloth; varying float vRib;${cut ? ' varying float vCut;' : ''}
+        uniform float uFit; uniform vec3 uThread; uniform float uHem; uniform float uWeave; varying float vFold; varying vec4 vLine; varying vec2 vCloth; varying float vRib;${cut ? ' varying float vCut;' : ''}
         float stitch(float d, float at, float run) {
           float w = max(0.45, fwidth(d) * 0.6), line = 1.0 - smoothstep(w, w * 1.9, abs(d - at));
           float dash = smoothstep(0.18, 0.3, abs(fract(run / 3.2) - 0.5) * 2.0), fine = clamp(1.6 - fwidth(run) * 0.9, 0.0, 1.0);
@@ -56,6 +82,8 @@ export class GarmentView {
         .replace('#include <color_fragment>', `#include <color_fragment>
         ${cut ? 'if (vCut < 0.0) discard;' : ''}
         {
+          // Less light reaches the bottom of a fold, more its crest.
+          diffuseColor.rgb *= clamp(1.0 - vFold, 0.45, 1.16);
           float px = max(fwidth(vCloth.x), fwidth(vCloth.y));
           // Knit rows, only where the screen is fine enough to show them.
           float knit = clamp(1.4 - px * 1.6, 0.0, 1.0) * (1.0 - vRib) * (1.0 - step(0.5, uWeave));
@@ -80,52 +108,102 @@ export class GarmentView {
     this.cutMat.customProgramCacheKey = () => 'garment-cut'
   }
 
+  private riders: Riders | null = null
+  /** All cloth that can move, for the live calculation; null when nothing is draped. */
+  wear: Draped | null = null
+  private main: { d: Draped; mesh: THREE.Mesh; hung: Hung[]; ground: Ground; paint: ((strain: Float32Array, gap: Float32Array, color: Float32Array) => Float32Array) | null } | null = null
+  private joined = new WeakMap<Draped, { key: string; all: Draped }>()
+  /** Adds cloths that hang freely to the draped ones. */
+  private hang(d: Draped, hung: Hung[], draft: KitDraft) {
+    if (!hung.length || draft.scene.alone) return
+    const n = d.positions.length / 3, P = [d.positions], N = [d.normals], T = [d.triangles], sim = [...(d.sim ?? [])], key = JSON.stringify([draft.scene.hulls, draft.options.cloth, draft.wearer])
+    let at = n
+    for (const h of hung) {
+      const g = h.mesh.geometry, p = g.getAttribute('position').array as Float32Array
+      P.push(p.slice()); N.push((g.getAttribute('normal').array as Float32Array).slice()); T.push(Uint32Array.from(g.index!.array, (v) => v + at)); sim.push({ ...h.sim, start: at }); at += p.length / 3
+    }
+    const long = (a: Float32Array) => { const o = new Float32Array(at); o.set(a); return o }, flat = <A extends Float32Array | Uint32Array>(l: A[], o: A) => { let i = 0; for (const a of l) { o.set(a, i); i += a.length } return o }
+    const known = this.joined.get(d), all = known?.key === key ? known.all : { ...d, positions: flat(P, new Float32Array(at * 3)), normals: flat(N, new Float32Array(at * 3)), triangles: flat(T, new Uint32Array(T.reduce((s, t) => s + t.length, 0))), strain: long(d.strain), gap: long(d.gap), sim }
+    // Recolouring must not start the movement anew.
+    this.joined.set(d, { key, all })
+    this.main!.hung = hung; this.main!.ground = all; this.wear = all
+  }
+
+  /** Shows one moment of a movement; cloth is null for garments that lie directly on the body. */
+  move(cloth: Picture | null, M: Float32Array, data: BodyData, body: Float32Array, rig: Rig) {
+    const m = this.main
+    if (!m) return
+    const g = m.mesh.geometry
+    if (!this.riders) {
+      this.riders = new Riders(this.group, [m.mesh, ...m.hung.map((h) => h.mesh)], m.ground.triangles.length ? m.ground : null, data, body, rig)
+      // The finished drape itself has to stay as it is.
+      for (const k of ['position', 'normal']) g.setAttribute(k, (g.getAttribute(k) as THREE.BufferAttribute).clone())
+      for (const o of [m.mesh, ...m.hung.map((h) => h.mesh)]) o.frustumCulled = false
+    }
+    if (cloth && cloth.strain.length * 3 === m.ground.positions.length) {
+      let at = 0
+      for (const q of [g, ...m.hung.map((h) => h.mesh.geometry)]) {
+        const n = q.getAttribute('position').array.length
+        for (const [k, v] of [['position', cloth.positions], ['normal', cloth.normals]] as const) { const a = q.getAttribute(k) as THREE.BufferAttribute; (a.array as Float32Array).set(v.subarray(at, at + n)); a.needsUpdate = true }
+        at += n
+        const f = q.getAttribute('aFold') as THREE.BufferAttribute
+        if (f) { folds(q.getAttribute('position').array, q.getAttribute('normal').array, q.index!.array, f.array as Float32Array<ArrayBuffer>); f.needsUpdate = true }
+      }
+      if (m.paint) { const a = g.getAttribute('color') as THREE.BufferAttribute; m.paint(cloth.strain, cloth.gap, a.array as Float32Array); a.needsUpdate = true }
+      this.riders.move({ positions: cloth.positions, normals: cloth.normals, triangles: m.ground.triangles }, M)
+    } else this.riders.move(null, M)
+  }
+
   private drawn = new WeakMap<Draped, Float32Array>()
 
   update(d: Draped, draft: Drapable, look: GarmentColors, mode: ViewMode, body?: BodyShape) {
     // Collar and placket are built onto the shirt, so the map has nothing to say about them: plain grey.
     const colors = mode === 'fit' ? { ...look, trim: '#9aa5a0', button: '#dfe4e1', thread: '#4c5652' } : look
     this.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
+    this.riders = null; this.main = null
     this.group.clear()
-    const n = d.positions.length / 3, color = new Float32Array(n * 3), rib = new Float32Array(n), known = this.drawn.get(d), line = known ?? new Float32Array(n * 4).fill(99)
-    const main = new THREE.Color(colors.fabric), trim = new THREE.Color(colors.trim), c = new THREE.Color()
-    const stops = FIT_STOPS.map((s) => ({ at: s.at, c: new THREE.Color(s.color) }))
+    const n = d.positions.length / 3, rib = new Float32Array(n), known = this.drawn.get(d), line = known ?? new Float32Array(n * 4).fill(99)
+    const trims = new Set<string>()
     for (const p of d.panels) {
-      const band = /^(neckband|waistband|cuff|armband|roll)/.test(p.name), added = p.name === 'collar' || p.name === 'roll'
+      const band = BAND.test(p.name)
       const isTrim = draft.base === 'kit' ? trimmed(draft, p.name) : draft.base === 'tshirt' && ((band && draft.options.bandCloth === 'rib') || p.name === 'collar')
       const ribbed = draft.base === 'kit' && isRib(draft, p.name)
-      for (let i = p.start; i < p.start + p.count; i++) {
-        if (mode === 'fit' && !added) {
-          const v = fitValue(d.strain[i], d.gap[i], band ? 120 : draft.options.stretch)
-          const k = Math.max(1, stops.findIndex((s) => s.at >= v)), a = stops[k - 1], b = stops[k]
-          c.copy(a.c).lerp(b.c, (v - a.at) / (b.at - a.at))
-        } else c.copy(isTrim || (added && mode === 'fit') ? trim : main)
-        color.set([c.r, c.g, c.b], i * 3)
-        rib[i] = draft.base === 'kit' ? (ribbed ? 1 : 0) : isTrim && band ? 1 : 0
-      }
+      if (isTrim) trims.add(p.name)
+      for (let i = p.start; i < p.start + p.count; i++) rib[i] = draft.base === 'kit' ? (ribbed ? 1 : 0) : isTrim && band ? 1 : 0
       if (!known) this.lines(d, p, line, draft)
     }
     this.drawn.set(d, line)
+    const main = new THREE.Color(colors.fabric), trim = new THREE.Color(colors.trim), stretch = draft.options.stretch
+    const paint = (strain: Float32Array, gap: Float32Array, color: Float32Array) => {
+      for (const p of d.panels) {
+        const added = p.name === 'collar' || p.name === 'roll', c = trims.has(p.name) || (added && mode === 'fit') ? trim : main, give = BAND.test(p.name) ? 120 : stretch
+        for (let i = p.start, o = i * 3; i < p.start + p.count; i++, o += 3) if (mode === 'fit' && !added) shade(fitValue(strain[i], gap[i], give), color, o); else { color[o] = c.r; color[o + 1] = c.g; color[o + 2] = c.b }
+      }
+      return color
+    }
+    const color = paint(d.strain, d.gap, new Float32Array(n * 3))
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(d.positions, 3))
     g.setAttribute('normal', new THREE.BufferAttribute(d.normals, 3))
     g.setAttribute('color', new THREE.BufferAttribute(color, 3))
-    g.setAttribute('clearance', new THREE.BufferAttribute(d.gap, 1))
     g.setAttribute('aCloth', new THREE.BufferAttribute(d.uv, 2))
     g.setAttribute('aRib', new THREE.BufferAttribute(rib, 1))
     g.setAttribute('aLine', new THREE.BufferAttribute(line, 4))
     g.setIndex(new THREE.BufferAttribute(d.triangles, 1))
+    g.setAttribute('aFold', new THREE.BufferAttribute(folds(d.positions, d.normals, d.triangles), 1))
     this.uniforms.uFit.value = mode === 'fit' ? 1 : 0
     this.uniforms.uThread.value.set(colors.thread)
     this.uniforms.uHem.value = draft.options.hemDepth
     const mesh = new THREE.Mesh(g, this.mat)
     mesh.castShadow = mesh.receiveShadow = true
     if (d.triangles.length) this.group.add(mesh)
+    this.main = { d, mesh, paint: mode === 'fit' ? paint : null, hung: [], ground: d }
+    this.wear = d.sim ? d : null
     if (draft.base === 'kit') {
       const c = CLOTHS[draft.options.cloth]
       this.uniforms.uWeave.value = c.look
       for (const m of [this.mat, this.cutMat]) { m.roughness = c.rough; m.opacity = draft.options.cloth === 'tulle' ? 0.45 : 1; m.transparent = m.opacity < 1; m.depthWrite = !m.transparent }
-      if (body) this.kit(d, draft, colors, body, mode)
+      if (body) this.hang(d, this.kit(d, draft, colors, body, mode), draft)
       return
     }
     for (const m of [this.mat, this.cutMat]) { m.roughness = 0.92; m.opacity = 1; m.transparent = false; m.depthWrite = true }
@@ -166,7 +244,7 @@ export class GarmentView {
     // Trimmings in the colour of the cloth are drawn a shade deeper, otherwise nobody could see them.
     if (trim.equals(main)) trim.multiplyScalar(0.86)
     const light = main.clone().lerp(new THREE.Color('#ffffff'), 0.35), tints: Record<Tint, THREE.Color> = { main, trim, dark, lining: light }
-    dress(this.group, {
+    return dress(this.group, {
       cloth: this.cutMat, metal: new THREE.MeshStandardMaterial({ color: '#b4b9bc', roughness: 0.35, metalness: 0.5, ...nearer(700) }), tint: (t) => tints[t], surface: (n) => this.surface(d, n),
       buttons: (list, size, slot, lift) => this.buttons(list, size, slot, lift, colors),
     }, d, draft, body)
@@ -250,6 +328,7 @@ export class GarmentView {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
     g.setAttribute('aCloth', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aLine', new THREE.Float32BufferAttribute(lines, 4))
     g.setAttribute('aRib', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1))
+    g.setAttribute('aFold', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3), 1))
     g.setIndex(idx); g.computeVertexNormals()
     const strip = new THREE.Mesh(g, this.mat)
     strip.castShadow = strip.receiveShadow = true

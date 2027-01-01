@@ -251,5 +251,9 @@ dialog::backdrop { background: rgb(5 25 21 / .6); }
   .room .turns { gap: 4px; }
   .room .turns .chip { font-size: 13px; padding-inline: 5px; }
   .room .turns .choice span { font-size: 13px; padding-inline: 6px; }
-  .room .pose { max-width: 7em; }
+  .room .pose { max-width: 8em; }
+  /* One row that slides sideways, so that the controls never cover bust and waist. */
+  .room .turns { flex-wrap: nowrap; justify-content: safe center; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .room .turns > * { flex: none; }
+  .moving .bottom .facts { display: none; }
 }

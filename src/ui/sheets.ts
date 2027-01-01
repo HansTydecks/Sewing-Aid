@@ -2,11 +2,19 @@ import * as THREE from 'three'
 import type { Tint } from '../garments/kit/build'
 import type { V3 } from './bodyShape'
 
+/** On the body, on the nearest cloth point by point, or on the cloth as one stiff piece. */
+export interface Part { from: number; to: number; on: 'body' | 'cloth' | 'stiff' }
 interface Opts { /** The sheet closes into a ring along u. */ ring?: boolean; tint?: Tint; /** Which rims are hemmed: v = 0, v = 1. */ hems?: (0 | 1)[]; /** Seams at these shares of u. */ seams?: number[]; /** Positive where the cloth is kept, in mm. */ cut?: (u: number, v: number, p: V3) => number; rib?: boolean }
 
 /** Collects cloth that is laid out directly instead of draped. Everything ends up in a few meshes that share the garment's material. */
 export class Sheets {
   readonly pos: number[] = []; readonly uv: number[] = []; readonly line: number[] = []; readonly cut: number[] = []; readonly col: number[] = []; readonly rib: number[] = []; readonly idx: number[] = []; readonly nor: number[] = []
+
+  /** What each stretch of points follows when the figure moves. */
+  readonly parts: Part[] = []
+  kind: Part['on'] = 'cloth'
+  /** Ends a stretch: everything added since the last one. */
+  mark(on = this.kind) { const from = this.parts.at(-1)?.to ?? 0, to = this.pos.length / 3; if (to > from) this.parts.push({ from, to, on }) }
 
   constructor(readonly tint: (t: Tint) => THREE.Color) {}
 
@@ -64,11 +72,13 @@ export class Sheets {
   bow(p: V3, n: V3, W: number, H: number, tint: Tint = 'main', ends = W * 0.55) {
     const N = new THREE.Vector3(...n).normalize(), up = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3().crossVectors(up, N).normalize(), Y = new THREE.Vector3().crossVectors(N, X).normalize()
     const at = (x: number, y: number, z: number): V3 => [p[0] + X.x * x + Y.x * y + N.x * z, p[1] + X.y * x + Y.y * y + N.y * z, p[2] + X.z * x + Y.z * y + N.z * z]
-    for (const k of [1, -1]) {
-      this.sheet(28, 6, (u, v) => { const a = u * 2 * Math.PI, x = (1 - Math.cos(a)) * W * 0.25, open = Math.sin(a) * H * 0.17, wide = H * (0.28 + 0.72 * Math.sin((x / (W * 0.5)) * Math.PI * 0.62)); return at(k * x, (v - 0.5) * wide - x * 0.1, 4 + H * 0.1 + open + 2 * Math.sin(v * Math.PI * 3)) }, { tint, hems: [0, 1] })
-      if (ends) this.sheet(14, 4, (u, v) => { const wide = H * (0.24 + 0.3 * u), x = W * 0.06 + u * ends * 0.34; return at(k * (x + (v - 0.5) * wide), -u * ends + (v - 0.5) * wide * 0.3 * (u > 0.95 ? 1 : 0.2), 3 + 3 * Math.sin(u * 5)) }, { tint })
-    }
+    const stiff = this.kind === 'body' ? 'body' : 'stiff'
+    this.mark()
+    for (const k of [1, -1]) this.sheet(28, 6, (u, v) => { const a = u * 2 * Math.PI, x = (1 - Math.cos(a)) * W * 0.25, open = Math.sin(a) * H * 0.17, wide = H * (0.28 + 0.72 * Math.sin((x / (W * 0.5)) * Math.PI * 0.62)); return at(k * x, (v - 0.5) * wide - x * 0.1, 4 + H * 0.1 + open + 2 * Math.sin(v * Math.PI * 3)) }, { tint, hems: [0, 1] })
     this.ball(at(0, 0, H * 0.13 + 3), [W * 0.075, H * 0.2, H * 0.17], { tint }, 16)
+    this.mark(stiff)
+    for (const k of [1, -1]) if (ends) this.sheet(14, 4, (u, v) => { const wide = H * (0.24 + 0.3 * u), x = W * 0.06 + u * ends * 0.34; return at(k * (x + (v - 0.5) * wide), -u * ends + (v - 0.5) * wide * 0.3 * (u > 0.95 ? 1 : 0.2), 3 + 3 * Math.sin(u * 5)) }, { tint })
+    this.mark('cloth')
   }
 
   mesh(mat: THREE.Material): THREE.Mesh | null {
@@ -78,10 +88,11 @@ export class Sheets {
     for (const i of this.idx) used[i] = 1
     used.forEach((u, i) => { if (!u) for (let c = 0; c < 3; c++) this.pos[i * 3 + c] = this.pos[one + c] })
     const g = new THREE.BufferGeometry(), put = (n: string, a: number[], k: number) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, k))
-    put('position', this.pos, 3); put('normal', this.nor, 3); put('color', this.col, 3); put('aCloth', this.uv, 2); put('aLine', this.line, 4); put('aRib', this.rib, 1); put('aCut', this.cut, 1)
+    put('position', this.pos, 3); put('normal', this.nor, 3); put('color', this.col, 3); put('aCloth', this.uv, 2); put('aLine', this.line, 4); put('aRib', this.rib, 1); put('aCut', this.cut, 1); put('aFold', new Array(this.cut.length).fill(0), 1)
     g.setIndex(this.idx)
     const m = new THREE.Mesh(g, mat)
     m.castShadow = m.receiveShadow = true
+    this.mark(); m.userData.parts = this.parts
     return m
   }
 }

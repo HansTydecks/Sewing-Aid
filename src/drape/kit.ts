@@ -1,7 +1,7 @@
 import type { BodyData } from '../body/mesh'
 import type { Measurements } from '../body/measurements'
 import { solveBody, type Body } from '../body/solve'
-import { drape, type Draped, type DrapeInput } from './drape'
+import { drape, LIVE_POINTS, type Draped, type DrapeInput } from './drape'
 
 /** One or two garments draped one after the other. Without sew they are separate pieces of an outfit. */
 export interface KitInput {
@@ -21,12 +21,14 @@ export function drapeKit(input: KitInput, d: BodyData, person: Body, onStage?: (
   const body = input.ghost ? scaled(solveBody(d, input.ghost.m), input.ghost.scale) : person
   let all: Draped | null = null
   input.parts.forEach((part, i) => {
-    const use = i && input.sewn && all ? { ...part, pins: pinsFrom(all, part) } : part
+    const light = input.parts.length > 1 ? { ...part, live: LIVE_POINTS * 0.62 } : part, use = i && input.sewn && all ? { ...light, pins: pinsFrom(all, part) } : light
     const one = drape(use, d, body, !i && !part.collar && !input.ghost ? onStage : undefined)
     all = all ? join(all, input.sewn ? one : covered(one, all)) : one
     if (i < input.parts.length - 1 && !input.ghost) onStage?.(all)
   })
-  return { ...(all ?? NOTHING), form: input.ghost && body.positions }
+  // Children's clothes are shown without a figure, so nothing will move.
+  const done: Draped = { ...(all ?? NOTHING), form: input.ghost && body.positions }
+  return input.ghost ? { ...done, sim: undefined } : done
 }
 
 /** The lower edge of the bodice, from the middle to the side, for every edge of the skirt or trousers that is sewn to it. */
@@ -63,6 +65,7 @@ function join(a: Draped, b: Draped): Draped {
     positions: two(a.positions, b.positions), normals: two(a.normals, b.normals), uv: two(a.uv, b.uv), strain: two(a.strain, b.strain), gap: two(a.gap, b.gap),
     triangles: Uint32Array.from([...a.triangles, ...b.triangles.map((v) => v + n)]), sewn: Uint32Array.from([...a.sewn, ...b.sewn.map((v) => v + sewn)]),
     edges: { ...a.edges, ...Object.fromEntries(Object.entries(b.edges).map(([k, v]) => [k, v.map((i) => i + n)])) },
+    sim: a.sim && b.sim && [...a.sim, ...b.sim.map((s) => ({ ...s, start: s.start + n }))],
     stats: { vertices: a.stats.vertices + b.stats.vertices, steps: a.stats.steps + b.stats.steps, speed: Math.max(a.stats.speed, b.stats.speed) },
   }
 }

@@ -1,5 +1,6 @@
+import { Surface } from '../drape/near'
 import * as THREE from 'three'
-import type { Draped } from '../drape/drape'
+import type { Draped, SimCloth } from '../drape/drape'
 import type { Extra, Hull, KitDraft, Skin, Tint } from '../garments/kit/build'
 import { CLOTHS, has } from '../garments/kit/options'
 import { bounds, inside, pt, type Pt } from '../pattern/geom'
@@ -20,18 +21,29 @@ const clamp01 = (t: number) => Math.min(1, Math.max(0, t)), mix = (a: number, b:
 const mm = (v: THREE.Vector3): V3 => [v.x * 1000, v.y * 1000, v.z * 1000], arr = (v: THREE.Vector3): V3 => [v.x, v.y, v.z]
 
 /** Everything of a kit garment that is not draped cloth: tight layers, wrapped cloths, pockets, belts, buttons. */
-export function dressKit(group: THREE.Group, t: KitTools, d: Draped, draft: KitDraft, b: BodyShape) {
+export function dressKit(group: THREE.Group, t: KitTools, d: Draped, draft: KitDraft, b: BodyShape): Hung[] {
   const S = new Sheets(t.tint), scene = draft.scene, w = draft.wearer, panels = new Set(d.panels.map((p) => p.name))
+  const hung: Hung[] = []
+  S.kind = 'body'
   for (const s of scene.skins) skin(S, b, s, w.waistH + w.backLength + 22)
-  for (const h of scene.hulls) hullSheet(S, b, h)
+  for (const h of scene.hulls) {
+    const H = hangs(h) ? new Sheets(t.tint) : S, sim = hullSheet(H, S, b, h, draft), m = sim && H !== S ? H.mesh(t.cloth) : null
+    if (m && sim) { group.add(m); hung.push({ mesh: m, sim }) }
+  }
   if (scene.form) buildForm(S, b, w, scene.form.name, scene.form.v, draft.flat)
+  S.mark()
   for (const e of scene.extras) {
     if ('panel' in e && e.panel !== 'hull' && !panels.has(e.panel)) continue
+    S.kind = e.k === 'hood' || e.k === 'belt' ? 'body' : 'cloth'
     extra(S, t, d, draft, b, e)
+    S.mark()
   }
   const m = S.mesh(t.cloth)
   if (m) group.add(m)
+  return hung
 }
+/** A cloth that hangs freely without having been draped: its drawing, and the same as cloth that can move. */
+export interface Hung { mesh: THREE.Mesh; sim: SimCloth }
 
 /** The body's own surface, lifted a little and cut along the edges of the garment. */
 function skin(S: Sheets, b: BodyShape, s: Skin, neckTop: number) {
@@ -145,6 +157,8 @@ function footForm(S: Sheets, b: BodyShape, s: Skin) {
 let rings: number[][] | null = null
 const near = (T: ArrayLike<number>, n: number) => { if (rings) return rings; const s = Array.from({ length: n }, () => new Set<number>()); for (let i = 0; i < T.length; i += 3) for (let k = 0; k < 3; k++) { s[T[i + k]].add(T[i + ((k + 1) % 3)]); s[T[i + ((k + 1) % 3)]].add(T[i + k]) } return (rings = s.map((x) => [...x])) }
 
+const skins = new WeakMap<BodyShape, Surface>()
+const skinOf = (b: BodyShape) => { let s = skins.get(b); if (!s) skins.set(b, (s = new Surface(b.p.subarray(0, b.d.vertices * 3), b.d.triangles, 40))); return s }
 const hangs = (h: Hull) => !!(h.flare && h.flare > 0) || !!h.folds
 /** How far a wrapped cloth lies from the axis at a height and angle. */
 function hullR(b: BodyShape, h: Hull, y: number, th: number, v: number, u: number) {
@@ -152,15 +166,30 @@ function hullR(b: BodyShape, h: Hull, y: number, th: number, v: number, u: numbe
   const fold = h.folds ? Math.sin(u * h.span * h.folds * 2 * Math.PI) * Math.min(26, 2 + (Math.abs(h.flare ?? 0) * 0.28 + 9) * v) : 0
   return base + h.gap + (h.flare ?? 0) * v + fold * (h.flare && h.flare > 200 ? 1.6 : 1)
 }
-function hullSheet(S: Sheets, b: BodyShape, h: Hull) {
+function hullSheet(main: Sheets, S: Sheets, b: BodyShape, h: Hull, draft: KitDraft): SimCloth | null {
   const mid = (h.at ?? 0) * 2 * Math.PI, full = h.span > 0.995, nu = Math.round(Math.max(24, h.span * (h.folds ? Math.max(96, h.folds * 12) : 96))), nv = Math.max(4, Math.min(48, Math.round((h.to - h.from) / 14)))
+  // Shoulders stick out between the heights that are measured, so a hanging cloth is lifted off them point by point.
+  const clear = (q: V3): V3 => {
+    if (!hangs(h)) return q
+    const f = skinOf(b).find(q[0], q[1], q[2], 45)
+    if (!f) return q
+    const T = b.d.triangles, n = [0, 1, 2].map((k) => b.normals[T[f.t] * 3 + k] * (1 - f.u - f.v) + b.normals[T[f.t + 1] * 3 + k] * f.u + b.normals[T[f.t + 2] * 3 + k] * f.v), at = [0, 1, 2].map((k) => b.p[T[f.t] * 3 + k] * (1 - f.u - f.v) + b.p[T[f.t + 1] * 3 + k] * f.u + b.p[T[f.t + 2] * 3 + k] * f.v)
+    const g = n.reduce((s, c, k) => s + c * (q[k] - at[k]), 0), need = Math.max(0, 9 - g)
+    return q.map((c, k) => c + n[k] * need) as V3
+  }
   const point = (u: number, v: number): V3 => {
     const wide = h.span * mix(1, h.taper ?? 1, ease(v)), a = (u - 0.5) * wide * 2 * Math.PI, th = mid + a, f = Math.max(0, 1 - Math.abs(a) / 1.1)
     const hi = h.to - (h.dip ?? 0) * (1 - Math.cos(Math.min(Math.PI, Math.abs(a) * 3))) * 0.5 * (Math.cos(a) > 0 ? 1 : 0), lo = h.from - (h.point ?? 0) * f ** 1.5 + (h.slant ? h.slant * (u - 0.5) : 0), y = mix(hi, lo, v)
-    return b.at(y, th, hullR(b, h, y, th, v, u) + (h.lift ?? 0))
+    return clear(b.at(y, th, hullR(b, h, y, th, v, u) + (h.lift ?? 0)))
   }
   const seams = typeof h.lines === 'number' && h.lines ? Array.from({ length: h.lines }, (_, i) => (i + (h.lace ? 0 : 0.5)) / (h.lines as number)) : undefined
-  S.sheet(nu, nv, point, { ring: full, tint: h.tint, hems: [0, 1], seams })
+  // Over the shoulders a cloth runs almost level, so rows are spread by the way along the cloth, not by height.
+  const way = [0]
+  if (h.arms) for (let j = 1; j <= 96; j++) way.push(way[j - 1] + Math.max(...[0, 0.13, 0.25, 0.38, 0.5, 0.75].map((u) => { const p = point(u, (j - 1) / 96), q = point(u, j / 96); return Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) })))
+  const spread = (u: number, v: number): V3 => { if (!h.arms) return point(u, v); const l = v * way[96], k = Math.max(1, way.findIndex((w) => w >= l - 1e-6)); return point(u, (k - 1 + (l - way[k - 1]) / Math.max(1e-6, way[k] - way[k - 1])) / 96) }
+  main.sheet(nu, nv, spread, { ring: full, tint: h.tint, hems: [0, 1], seams })
+  S.kind = main === S ? 'body' : 'cloth'
+  const sim = main === S ? null : hangCloth(spread, nu, nv, full, h, draft)
   if (h.band && !(h.lines === 0)) for (const v0 of [0, 1]) S.sheet(nu, 1, (u, v) => { const q = clamp01(v0 ? 1 - ((1 - v) * h.band!) / (h.to - h.from) : (v * h.band!) / (h.to - h.from)), p = point(u, q), th = mid + (u - 0.5) * h.span * 2 * Math.PI; return [p[0] + Math.sin(th) * 1.6, p[1], p[2] + Math.cos(th) * 1.6] }, { ring: full, tint: 'trim' })
   if (h.lace) {
     const at = h.lace === 'front' ? 0 : Math.PI, n = Math.max(3, Math.round((h.to - h.from) / 30)), off = 0.11, P = (i: number, s: number): V3 => { const y = mix(h.to - 14, h.from + 12, i / n); return b.at(y, at + s * off, hullR(b, h, y, at + s * off, 0.5, 0.5) + 4) }
@@ -168,6 +197,43 @@ function hullSheet(S: Sheets, b: BodyShape, h: Hull) {
     for (let i = 0; i < n; i++) for (const s of [1, -1]) S.tube([P(i, s), b.at(mix(P(i, s)[1], P(i + 1, -s)[1], 0.5), at, hullR(b, h, P(i, s)[1] - 12, at, 0.5, 0.5) + 6), P(i + 1, -s)], 1.7, { tint: 'trim' }, 6)
     for (let i = 0; i <= n; i++) for (const s of [1, -1]) S.ball(P(i, s * 1.06), 3, { tint: 'trim' }, 8)
     S.bow([P(n, 0)[0], P(n, 0)[1], P(n, 0)[2]], [0, 0, h.lace === 'front' ? 1 : -1], 70, 26, 'trim', 90)
+  }
+  S.mark(); S.kind = 'body'
+  return sim
+}
+
+/** The same sheet as light cloth: about 2 cm between threads, held along its upper edge. */
+function hangCloth(point: (u: number, v: number) => V3, nu: number, nv: number, ring: boolean, h: Hull, draft: KitDraft): SimCloth {
+  const len = (f: (t: number) => V3, n: number) => { let l = 0, p = f(0); for (let i = 1; i <= n; i++) { const q = f(i / n); l += Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); p = q } return l }
+  // Rows are spread by the longest way down, so that they stay close together where the cloth bends over the shoulders.
+  const way = [0], far = (v0: number, v1: number) => Math.max(...[0, 0.13, 0.25, 0.38, 0.5, 0.75].map((u) => { const p = point(u, v0), q = point(u, v1); return Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) }))
+  for (let j = 1; j <= nv * 2; j++) way.push(way[j - 1] + far((j - 1) / nv / 2, j / nv / 2))
+  const H = way[nv * 2], down = (t: number) => { const k = Math.max(1, way.findIndex((l) => l >= t * H - 1e-6)); return (k - 1 + (t * H - way[k - 1]) / Math.max(1e-6, way[k] - way[k - 1])) / nv / 2 }
+  const W = Math.max(len((u) => point(u, 0), nu), len((u) => point(u, 1), nu)), cell = Math.max(18, Math.sqrt((W * H) / 3200)), a = Math.max(8, Math.round(W / cell)), b = Math.max(3, Math.round(H / cell)), w = ring ? a : a + 1
+  const P: V3[] = [], tris: number[] = [], rest: number[] = [], pairs: number[] = [], length: number[] = [], id = (i: number, j: number) => j * w + (ring ? i % a : i), gap = (x: V3, y: V3) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2])
+  for (let j = 0; j <= b; j++) for (let i = 0; i < w; i++) P.push(point(i / a, down(j / b)).map((c) => c / 1000) as V3)
+  // Every triangle lies flat with its upright side along the grain.
+  const lay = (A: number, B: number, C: number, up: [number, number]) => {
+    const o = P[up[0]], l = gap(o, P[up[1]]) || 1e-6, y = [0, 1, 2].map((k) => (P[up[1]][k] - o[k]) / l)
+    const flat = (q: number, s: number) => { const r = [0, 1, 2].map((k) => P[q][k] - o[k]), t = r[0] * y[0] + r[1] * y[1] + r[2] * y[2]; return [s * Math.sqrt(Math.max(0, r[0] ** 2 + r[1] ** 2 + r[2] ** 2 - t * t)), t] }
+    const side = up[0] === A ? 1 : -1
+    tris.push(A, B, C); rest.push(...flat(A, side), ...flat(B, side), ...flat(C, side))
+  }
+  for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const k = id(i, j), r = id(i + 1, j), d = id(i, j + 1), e = id(i + 1, j + 1); lay(k, d, r, [k, d]); lay(r, d, e, [r, e]) }
+  for (const m of [3, 9]) for (let i = 0; i < w; i++) for (let j = 0; j + m <= b; j++) { let l = 0; for (let q = 0; q < m; q++) l += gap(P[id(i, j + q)], P[id(i, j + q + 1)]); pairs.push(id(i, j), id(i, j + m)); length.push(l) }
+  const n = (nu + 1) * (nv + 1), tri = new Uint32Array(n * 3), bary = new Float32Array(n * 3)
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+    const x = (i / nu) * a, y = (way[j * 2] / H) * b, X = Math.min(a - 1, Math.floor(x)), Y = Math.min(b - 1, Math.floor(y)), f = x - X, g = y - Y, o = (j * (nu + 1) + i) * 3
+    const [t, q] = f + g <= 1 ? [[id(X, Y), id(X, Y + 1), id(X + 1, Y)], [1 - f - g, g, f]] : [[id(X + 1, Y), id(X, Y + 1), id(X + 1, Y + 1)], [1 - g, 1 - f, f + g - 1]]
+    for (let k = 0; k < 3; k++) { tri[o + k] = t[k]; bary[o + k] = q[k] }
+  }
+  // What lies on the shoulders stays there; an edge round waist or chest is tied or sewn.
+  let rows = h.band ? 2 : 1
+  if (h.arms) for (let l = 0; rows < b && l < 150; rows++) l += gap(P[id(Math.round(a / 4), rows)], P[id(Math.round(a / 4), rows + 1)]) * 1000
+  const c = CLOTHS[draft.options.cloth], count = tris.length / 3
+  return {
+    positions: Float32Array.from(P.flat()), tris: Uint32Array.from(tris), rest: Float32Array.from(rest), panel: new Uint8Array(count), soft: new Float32Array(count).fill(1), hem: Uint8Array.from({ length: count }, (_, t) => (Math.floor(t / 2 / a) === b - 1 ? 1 : 0)),
+    weight: c.weight, stretch: draft.options.stretch, body: c.body, gathered: false, thick: 0.004, held: Uint32Array.from({ length: w * rows }, (_, i) => i), pinned: new Uint32Array(0), half: null, long: { pairs: Uint32Array.from(pairs), length: Float32Array.from(length) }, start: 0, tri, bary,
   }
 }
 
@@ -264,8 +330,15 @@ function extra(S: Sheets, t: KitTools, d: Draped, draft: KitDraft, b: BodyShape,
         let path = b.over(e.x * s, from, to)
         if (e.neck) {
           // Up the chest to the side of the neck, then round its back.
-          const f = path[0], top = b.nape + 30 * b.k, side = b.radius(top, 1.25) * Math.sin(1.25)
-          path = f ? [...Array.from({ length: 16 }, (_, i) => { const q = i / 15, y = mix(e.from, top, q), x = mix(e.x, side, ease(q)); let th = 0.3; for (let j = 0; j < 8; j++) th = Math.asin(Math.min(0.95, x / Math.max(1, b.radius(y, th)))); return b.on(y, s * th, 3) }), ...Array.from({ length: 10 }, (_, i) => b.on(top, s * mix(1.4, Math.PI, i / 9), 3))] : []
+          const f = path[0], top = b.nape + 30 * b.k, arc = Array.from({ length: 14 }, (_, i) => b.on(top, s * mix(1.15, Math.PI, i / 13), 3)), A = arc[0]
+          const way: V3[] = f ? Array.from({ length: 16 }, (_, i) => {
+            const q = i / 16, x = mix(e.x * s, A[0], q), y = mix(e.from, A[1], q), line = b.over(x, e.from, e.from).filter((l) => l[2] > b.axis(e.from) - 20)
+            let z = mix(f[2], A[2], q)
+            for (let j = 1; j < line.length; j++) { const [, y0, z0] = line[j - 1], [, y1, z1] = line[j]; if ((y0 - y) * (y1 - y) <= 0 && y0 !== y1) z = Math.max(z, mix(z0, z1, (y - y0) / (y1 - y0)) + 3) }
+            return [x, y, z]
+          }) : []
+          path = f ? [...way, ...arc] : []
+          for (let n = 0; n < 6; n++) path = path.map((p, i) => (i && i < path.length - 1 ? p.map((v, c) => v / 2 + (path[i - 1][c] + path[i + 1][c]) / 4) as V3 : p))
         }
         if (path.length < 2) continue
         const P: V3[] = [], N: V3[] = []
@@ -290,7 +363,14 @@ function extra(S: Sheets, t: KitTools, d: Draped, draft: KitDraft, b: BodyShape,
 const panelsOpen = (d: Draped) => d.panels.some((p) => p.name === 'frontR')
 /** Where metal parts go while one garment is being dressed. */
 let GROUP: THREE.Group | null = null
-export function dress(group: THREE.Group, ...rest: [KitTools, Draped, KitDraft, BodyShape]) { GROUP = group; try { dressKit(group, ...rest) } finally { GROUP = null } }
+export function dress(group: THREE.Group, ...rest: [KitTools, Draped, KitDraft, BodyShape]) { GROUP = group; try { return dressKit(group, ...rest) } finally { GROUP = null } }
+
+/** Heights (m) between which a belt holds the cloth. */
+export const beltsOf = (draft: KitDraft): [number, number][] => draft.scene.extras.flatMap((e): [number, number][] => {
+  if (e.k !== 'belt') return []
+  const w = draft.wearer, y = (e.from === 'neck' ? w.waistH + w.backLength + 22 : w.waistH) - e.y - e.h / 2
+  return [[(y - e.h / 2 - 6) / 1000, (y + e.h / 2 + 6) / 1000]]
+})
 
 /** Which draped panels are ribbing, and how the cloth looks. */
 export const isRib = (draft: KitDraft, panel: string) => { const o = draft.options, knit = CLOTHS[o.cloth].knit; return (panel === 'neckband' && o.collar === 'band' && knit) || (/^cuff[RL]$/.test(panel) && o.cuff === 'rib') || (panel === 'waistband' && o.hem === 'rib') || (/^cuffLeg/.test(panel) && o.legEnd === 'rib') }

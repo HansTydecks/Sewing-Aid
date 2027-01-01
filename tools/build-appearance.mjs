@@ -1,5 +1,5 @@
 // CC0 MakeHuman system assets. Run from repository root with Node, unzip and ImageMagick.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { strict as assert } from 'node:assert'
@@ -28,7 +28,9 @@ execFileSync('unzip', [
   'eyes/*',
   'eyebrows/*',
   'eyelashes/*',
-  'skins/young_caucasian*/*',
+  'skins/young_asian_female/*',
+  'skins/young_caucasian_male2/*',
+  'skins/young_african_*/*',
   '-d',
   '.cache',
 ])
@@ -82,8 +84,13 @@ function texture(path, name, size, gray = false) {
     out + name + '.webp',
   ])
 }
-for (const sex of ['female', 'male'])
-  texture('skins/young_caucasian_' + sex + '/young_lightskinned_' + sex + '_diffuse.png', sex, 2048)
+for (const [name, folder, end] of [
+  ['female', 'young_asian_female', 'diffuse3.png'],
+  ['male', 'young_caucasian_male2', 'diffuse2.png'],
+  ['female-dark', 'young_african_female', 'diffuse.png'],
+  ['male-dark', 'young_african_male', 'diffuse.png'],
+])
+  texture('skins/' + folder + '/' + readdirSync('.cache/skins/' + folder).find((f) => f.endsWith(end)), name, 2048)
 // Bind auxiliary geometry to the same three moving body vertices used in MakeHuman.
 // For omitted helper vertices, carry their rest offset from the nearest retained vertex.
 const nearest = new Map()

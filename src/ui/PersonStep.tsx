@@ -81,7 +81,7 @@ export function PersonStep({ worn, tape, setTape }: { worn: Worn; tape: MeasureK
         <span className="label">{t.person.tone}</span>
         <div className="swatches">{TONES.map((c, i) => <button key={c} type="button" className="swatch" style={{ background: c }} aria-label={`${t.person.tone} ${i + 1}`} aria-pressed={(person.tone ?? 0) === i} onClick={() => setPerson({ tone: i })} />)}</div>
       </div>
-      <Choice label={de?'Frisur':'Hair style'} value={person.hair??(female?'long01':'short02')}
+      <Choice label={de?'Frisur':'Hair style'} value={person.hair??(female?'bob02':'short02')}
         options={hairstyles.map((id,i)=>({id,name:(de?['Zopf','Bob','Kurz','Zurück','Afro','Geflochten','Lang','Kurz II','Ohne']:['Ponytail','Bob','Crop','Swept','Afro','Braid','Long','Crop II','None'])[i]}))}
         onChange={hair=>setPerson({hair})}/>
       {person.hair!=='none' && <Colour label={de?'Haarfarbe':'Hair colour'} value={person.hairColour??hairColours[1]} presets={hairColours} onChange={hairColour=>setPerson({hairColour})}/>}
