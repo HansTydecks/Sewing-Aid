@@ -192,7 +192,21 @@ dialog::backdrop { background: rgb(5 25 21 / .6); }
 .people button[aria-pressed='true'] { border-color: var(--pick); box-shadow: 0 0 0 1px var(--pick); }
 .people span { color: var(--soft); font-size: 14px; }
 .row { gap: 8px 16px; }
-.category p { margin-top: 2px; color: var(--soft); font-size: 15px; line-height: 1.6; }
+.find { position: sticky; top: 64px; z-index: 1; margin: 0 -20px; padding: 4px 20px 10px; background: var(--paper); border-bottom: 1px solid var(--line); }
+.find input { width: 100%; }
+.jump { position: relative; display: flex; gap: 6px; margin: 10px -20px 0; padding: 0 20px 2px; overflow-x: auto; scrollbar-width: thin; }
+.jump .chip { flex: none; }
+.jump [aria-current] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.category { scroll-margin-top: 190px; padding-top: 22px; }
+.category h3 { margin: 0; font-size: 20px; }
+.category small { color: var(--soft); font-size: 14px; font-weight: 600; }
+.category h4 { margin: 14px 0 8px; color: var(--soft); font-size: 15px; font-weight: 600; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 10px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font-size: 14px; line-height: 1.25; text-align: center; overflow-wrap: anywhere; hyphens: auto; }
+.card:hover { background: var(--well); }
+.card[aria-pressed='true'] { border-color: var(--pick); box-shadow: 0 0 0 2px var(--pick); font-weight: 700; }
+.thumb { display: block; width: 72px; height: 72px; }
+.thumb svg { display: block; width: 100%; height: 100%; }
 
 /* ---- Small screens: the figure stays on top while the controls scroll below it */
 @media (max-width: 899px) {

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { measurementsOf } from '../src/body/measurements'
 import { makeA0, makeGuide, makeSvg, makeTiled, type Job } from '../src/export/files'
-import { entryOf, search } from '../src/garments/catalogue'
+import { entryOf, itemsOf, search } from '../src/garments/catalogue'
 import { draftLingerie, readAdjustments, styles } from '../src/garments/lingerie/draft'
 import { buildGuide } from '../src/garments/tshirt/guide'
 import { dicts } from '../src/i18n'
@@ -13,7 +13,7 @@ import { Mesh } from 'three'
 const body = (height = 1680, chest = 920, waist = 760, hip = 1000) =>
   measurementsOf({ id: '', name: '', figure: 'female', required: { height, chest, waist, hip }, measured: {} })
 it.each(styles)('%s is selectable and has matching joins', (name) => {
-  expect(search('Dessous').some((c) => c.items.includes(entryOf(name)))).toBe(true)
+  expect(search('Dessous').some((c) => itemsOf(c).includes(entryOf(name)))).toBe(true)
   expect(entryOf(name).lingerie).toBe(true)
   for (const m of [body(), body(1550, 770, 670, 860), body(1880, 1340, 1220, 1400)]) {
     const d = draftLingerie(m, name)

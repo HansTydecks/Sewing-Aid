@@ -49,6 +49,7 @@ export function corset(b: Build) {
   if (o.lower === 'none') b.scene.focus = 'upper'
   b.scene.alone = has(o.trim, 'alone')
   // ---- Flat drawing
+  if (strap) for (const g of [1, -1]) b.flat.push({ poly: [pt(g * (w.chest * 0.085), up - w.backLength), pt(g * (w.chest * 0.115), up - w.backLength), pt(g * (w.chest * 0.115), 10), pt(g * (w.chest * 0.085), 10)], fill: 'right' })
   const Bq = bustF / 4, Wq = waistF / 4, Hq = hipAt / 4, sd = sideCurve([pt(Bq * topF, 0), ...(topF < 1 ? [pt(Bq, above)] : []), pt(Wq, up), pt(Hq, up + down)]), poly = [pt(0, over ? 8 : 0), pt(Bq * 0.5, over ? -14 : 0), ...sd, pt(0, up + down + o.hemH * 0.5)]
   b.flat.push({ poly: [...poly, ...poly.slice(1, -1).reverse().map((p) => pt(-p.x, p.y))], fill: 'right', lines: [-0.66, -0.33, 0, 0.33, 0.66].map((r) => [pt(Bq * r, 0), pt(Wq * r, up), pt(Hq * r, up + down)]) })
   Object.assign(b.finished, { chest: over ? bustF : 0, waist: waistF, hip: 0, length: len })

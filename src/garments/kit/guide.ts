@@ -50,7 +50,7 @@ export function flatPicture(flat: Flat[]): Picture | undefined {
   if (!flat.length) return
   const prims: Prim[] = []
   for (const f of flat) {
-    prims.push(f.open ? { k: 'line', pts: f.poly, close: true, stroke: f.fill, w: 1 } : shape(f.poly, f.fill, 0.5))
+    if (f.poly.length) prims.push(f.open ? { k: 'line', pts: f.poly, close: true, stroke: f.fill, w: 1 } : shape(f.poly, f.fill, 0.5))
     for (const l of f.lines ?? []) prims.push(line(l, 'ink', 0.35))
     for (const l of f.sewn ?? []) prims.push(sew(l))
   }

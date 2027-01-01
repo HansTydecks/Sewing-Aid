@@ -231,7 +231,7 @@ export const de: Dict = {
   },
 
   catalogue: {
-    title: 'Was möchtest du nähen?', search: 'Kleidungsstück suchen', planned: 'Noch geplant', none: 'Kein Kleidungsstück mit diesem Namen auf der Liste.',
-    intro: 'Hervorgehobene Kleidungsstücke sind fertig: Tippe eines an, um mit seinen Einstellungen zu beginnen. Danach kannst du alles ändern.', count: (n, all) => `${n} von ${all} Kleidungsstücken sind fertig`,
+    title: 'Was möchtest du nähen?', search: 'Kleidungsstück suchen', jump: 'Kategorien', none: 'Kein Kleidungsstück mit diesem Namen auf der Liste.',
+    intro: (n, c) => `${n} Kleidungsstücke in ${c} Kategorien. Tippe eines an, um mit seinen Einstellungen zu beginnen. Danach kannst du alles ändern.`, found: (n) => (n === 1 ? '1 Kleidungsstück gefunden' : `${n} Kleidungsstücke gefunden`),
   },
 }

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { measurementsOf, type Figure } from '../src/body/measurements'
 import { BASES, draftOf, guideOf } from '../src/garments'
-import { CATALOGUE, entryOf } from '../src/garments/catalogue'
+import { GARMENTS, entryOf } from '../src/garments/catalogue'
 import { dicts } from '../src/i18n'
 
 const body = (figure: Figure, height: number, chest: number, waist: number, hip: number) => measurementsOf({ id: '', name: '', figure, measured: {}, required: { height, chest, waist, hip } })
 const people = [body('female', 1680, 920, 760, 1000), body('male', 1800, 1000, 880, 1000), body('female', 1560, 800, 640, 880), body('female', 1700, 1340, 1220, 1400), body('male', 1900, 1200, 1160, 1180)]
-const ready = CATALOGUE.flatMap((c) => c.items).filter((i) => i.base && !i.lingerie) // tests/lingerie.test.ts looks after the rest
+const ready = GARMENTS.filter((i) => i.base && !i.lingerie) // tests/lingerie.test.ts looks after the rest
 const standard = { tshirt: BASES.tshirt.defaults, skirt: BASES.skirt.defaults, kit: BASES.kit.defaults }
 
 describe('garments marked as ready', () => {

@@ -1,3 +1,4 @@
+import { dressFlat, lower } from './flat'
 import type { DrapeInput } from '../../drape/drape'
 import type { KitInput } from '../../drape/kit'
 import type { Measurements } from '../../body/measurements'
@@ -25,8 +26,12 @@ export function draftKit(m: Measurements, o: KitOptions, fabricWidth: number): K
   else if (o.kind === 'item') item(b)
   else {
     const up = o.kind === 'top' ? upper(b, o.lower !== 'none' && !o.apart) : undefined
+    const top = b.flat.splice(0)
     const low = o.kind === 'legs' || o.lower === 'legs' ? legs(b, up) : o.kind === 'skirt' || o.lower === 'skirt' ? skirt(b, up) : undefined
+    const bottom = b.flat.splice(0), seamAt = up && !o.apart ? up.waistY - o.seamUp : 0
     trims(b, up, low)
+    // Underneath lies the lower part, in its own coordinates while the details are added. In a set it starts at the waist of the upper one.
+    b.flat.unshift(...lower(dressFlat(lower(bottom, -seamAt), b.scene.extras, 'lower'), up ? (o.apart ? up.waistY : seamAt) : 0), ...dressFlat(top, b.scene.extras, 'upper'))
     if (up) b.scene.drapes.push(upperInput(b, up))
     if (low) b.scene.drapes.push(lowerInput(b, low))
     b.scene.focus = up && (low || up.endY > up.waistY + 350) ? 'whole' : up ? 'upper' : 'lower'

@@ -141,6 +141,12 @@ export function close(b: Build) {
   // ---- Flat drawing, sizes, checks
   const outline = (id: string) => whole(b.pieces.find((p) => p.id === id)!.edges.filter((e) => e.name !== 'fold').flatMap((e, i) => (i ? e.pts.slice(1) : e.pts)))
   if (P.includes('back')) b.flat.push({ poly: outline('back'), fill: 'wrong' }, { poly: outline('front'), fill: 'right' })
+  if (dress || has(o.trim, 'skirt') || has(o.trim, 'tutu')) {
+    const y = dress ? waistY : waistY + 40 * s, x = around(y) / 4, L = dress ? (w.waistH * o.skirtLen) / 100 : (has(o.trim, 'tutu') ? 60 : 240) * s, X = has(o.trim, 'tutu') ? x + 330 * s : x + L * 0.5
+    b.flat.push({ poly: whole([pt(0, y), pt(x, y), pt(X, y + L * 0.97), pt(0, y + L)]), fill: dress ? 'right' : 'paper', lines: [-0.6, -0.3, 0, 0.3, 0.6].map((r) => [pt(x * r, y + 2), pt(X * r, y + L * 0.9)]) })
+  }
+  if (strap) for (const g of [1, -1]) { const x = Math.min(w.chest * 0.095, w.shoulder / 2 - 45 * s); b.flat.unshift({ poly: [pt(g * (x - 7 * s), 14 * s), pt(g * (x + 7 * s), 14 * s), pt(g * (x + 7 * s), arm), pt(g * (x - 7 * s), arm)], fill: 'right' }) }
+  if (o.top === 'offShoulder') { const y = arm - 64 * s, x = w.shoulder / 2 + 25 * s; b.flat.push({ poly: whole([pt(0, y), pt(x, y), pt(x + 45 * s, y + 150 * s), pt(0, y + 165 * s)]), fill: 'right', lines: [-0.7, -0.35, 0, 0.35, 0.7].map((r) => [pt(x * r, y + 4), pt((x + 45 * s) * r, y + 140 * s)]) }) }
   if (P.includes('briefBack')) b.flat.push({ poly: outline('briefBack'), fill: 'wrong' }, { poly: outline('briefFront'), fill: 'right' })
   Object.assign(b.finished, { ...(o.top === 'none' ? {} : { chest: around(arm) }), waist: lowY && lowY < waistY - 40 ? 0 : around(waistY), ...(brief || o.low === 'hip' ? { hip: around(hipY) } : {}), sleeve })
   if ((1 / k - 1) * 100 > o.stretch * 0.6) b.check('error', 'stretchy', [`This cut needs a fabric that stretches by at least ${Math.ceil(((1 / k - 1) * 100) / 0.6 / 5) * 5} %.`, `Dieser Schnitt braucht einen Stoff mit mindestens ${Math.ceil(((1 / k - 1) * 100) / 0.6 / 5) * 5} % Dehnung.`])

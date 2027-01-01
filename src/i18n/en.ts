@@ -255,8 +255,8 @@ export const en = {
   },
 
   catalogue: {
-    title: 'What would you like to sew?', search: 'Search garments', planned: 'Still planned', none: 'No garment with this name on the list.',
-    intro: 'Highlighted garments are ready: tap one to start with its settings. You can change all of them afterwards.', count: (n: number, all: number) => `${n} of ${all} garments are ready`,
+    title: 'What would you like to sew?', search: 'Search garments', jump: 'Categories', none: 'No garment with this name on the list.',
+    intro: (n: number, c: number) => `${n} garments in ${c} categories. Tap one to start with its settings. You can change all of them afterwards.`, found: (n: number) => (n === 1 ? '1 garment found' : `${n} garments found`),
   },
 }
 export type Dict = typeof en

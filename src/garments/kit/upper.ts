@@ -327,7 +327,7 @@ export function upper(b: Build, joined: boolean): Upper {
   const u: Upper = { shell, seams, waistY, endY, depth, neckP, shoulder, neckFront, neckBack, bottom, neckLen, ext, split, breakY, sideAt: widthAt, front: nf, buttonsTo: endY }
 
   // ---- The garment laid flat
-  const outline = [...nf, shoulder, ...af.slice(1), ...sideF.slice(1), ...bottomLine(sideF).slice(1)], backTop = [...nb, shoulder, ...ab.slice(1), ...sideB.slice(1), ...bottomLine(sideB).slice(1)]
+  const outline = [...nf, shoulder, ...af.slice(1), ...sideF.slice(1), ...(away ? awayLine(sideF[sideF.length - 1].x, 0) : bottomLine(sideF).slice(1))], backTop = [...nb, shoulder, ...ab.slice(1), ...sideB.slice(1), ...bottomLine(sideB).slice(1)]
   b.flat.push({ poly: whole(backTop), fill: 'wrong' })
   if (!bare) {
     const a = ((square ? 8 : 52) * Math.PI) / 180, dir = pt(Math.cos(a), Math.sin(a)), n = pt(-dir.y, dir.x), tip = add(shoulder, mul(dir, sleeveLen * (gatherCap ? 1.02 : 1))), wEnd = (cuffLen || sleeveEnd) / 2, arm = pt(half(true), depth)
