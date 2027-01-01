@@ -31,11 +31,11 @@ export function estimate(figure: Figure, r: Record<Required_, number>): Record<O
   const { height: h, chest: c } = r
   return {
     highBust: round(f ? c * 0.9 + 35 : c),
-    neck: round(f ? c * 0.22 + 165 : c * 0.24 + 158),
+    neck: round(f ? c * 0.17 + 205 : c * 0.22 + 178),
     shoulder: round(f ? h * 0.17 + c * 0.11 : h * 0.17 + c * 0.14),
     backLength: round(h * (f ? 0.246 : 0.25)),
     armLength: round(h * (f ? 0.352 : 0.356)),
-    upperArm: round(f ? c * 0.3 + 15 : c * 0.3 + 20),
+    upperArm: round(f ? c * 0.28 + 32 : c * 0.3 + 20),
     wrist: round(f ? c * 0.05 + 115 : c * 0.05 + 125),
     head: round(f ? h * 0.05 + 476 : h * 0.05 + 485),
   }

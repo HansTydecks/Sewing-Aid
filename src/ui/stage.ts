@@ -1,0 +1,143 @@
+import * as THREE from 'three'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+
+export interface StageColors { backdrop: string; floor: string; skin: string; layer: string }
+
+/** The fitting room: camera, light, floor and mannequin. Garments are added by garmentView. World units are metres. */
+export class Stage {
+  readonly scene = new THREE.Scene()
+  readonly renderer: THREE.WebGLRenderer
+  readonly camera = new THREE.PerspectiveCamera(28, 1, 0.1, 30)
+  readonly controls: OrbitControls
+  readonly garment = new THREE.Group()
+  private body?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  private floor: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>
+  private queued = false
+  private height = 1.7
+  private anim = 0
+
+  constructor(private host: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.renderer.toneMapping = THREE.NeutralToneMapping
+    host.appendChild(this.renderer.domElement)
+    this.renderer.domElement.style.display = 'block'
+
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 1.5))
+    const key = new THREE.DirectionalLight(0xfff4e6, 2.6)
+    key.position.set(1.9, 3.1, 2.4)
+    key.castShadow = true
+    key.shadow.mapSize.set(2048, 2048)
+    const c = key.shadow.camera
+    c.left = -0.9; c.right = 0.9; c.top = 1.2; c.bottom = -1.2; c.near = 1; c.far = 8
+    key.target.position.set(0, 1, 0)
+    key.shadow.bias = -0.0004; key.shadow.normalBias = 0.006; key.shadow.radius = 4
+    this.scene.add(key, key.target)
+    const rim = new THREE.DirectionalLight(0xdfe8ff, 1.1)
+    rim.position.set(-2.4, 2.2, -2)
+    this.scene.add(rim)
+
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(0.62, 72), new THREE.MeshStandardMaterial({ roughness: 1 }))
+    this.floor.rotation.x = -Math.PI / 2
+    this.floor.receiveShadow = true
+    this.scene.add(this.floor, this.garment)
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement)
+    this.controls.enablePan = false
+    this.controls.minDistance = 0.9; this.controls.maxDistance = 6.5
+    this.controls.maxPolarAngle = Math.PI * 0.56
+    this.controls.addEventListener('change', () => this.draw())
+    this.renderer.domElement.style.touchAction = 'pan-y'
+    new ResizeObserver(() => this.resize()).observe(host)
+    this.look('front', false)
+    this.resize()
+  }
+
+  setColors(c: StageColors) {
+    this.floor.material.color.set(c.floor)
+    if (this.body) {
+      this.body.material.color.set(c.skin)
+      ;(this.body.material.userData.layer as { value: THREE.Color }).value.set(c.layer)
+    }
+    this.draw()
+  }
+
+  setBody(positions: Float32Array, vertices: number, triangles: Uint16Array, layerEdge: Float32Array, colors: StageColors) {
+    const pos = new Float32Array(vertices * 3)
+    for (let i = 0; i < pos.length; i++) pos[i] = positions[i] / 1000
+    if (!this.body) {
+      const layer = { value: new THREE.Color(colors.layer) }
+      const mat = new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0 })
+      mat.userData.layer = layer
+      mat.onBeforeCompile = (s) => {
+        s.uniforms.uLayer = layer
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLayer; varying float vLayer;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLayer = aLayer;')
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uLayer; varying float vLayer;')
+          .replace('#include <color_fragment>', '#include <color_fragment>\nfloat w = fwidth(vLayer); diffuseColor.rgb = mix(diffuseColor.rgb, uLayer, smoothstep(-w, w, vLayer));')
+      }
+      const geo = new THREE.BufferGeometry()
+      geo.setIndex(new THREE.BufferAttribute(triangles, 1))
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+      this.body = new THREE.Mesh(geo, mat)
+      this.body.castShadow = this.body.receiveShadow = true
+      this.scene.add(this.body)
+    }
+    const g = this.body.geometry
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('aLayer', new THREE.BufferAttribute(layerEdge, 1))
+    g.computeVertexNormals(); g.computeBoundingSphere()
+    let top = 0
+    for (let i = 1; i < pos.length; i += 3) top = Math.max(top, pos[i])
+    const changed = Math.abs(top - this.height) > 0.001
+    this.height = top
+    this.setColors(colors)
+    if (changed) this.controls.target.y = this.targetY()
+    this.controls.update()
+    this.draw()
+  }
+
+  private zoomed = true
+  private targetY() { return this.height * (this.zoomed ? 0.68 : 0.5) }
+
+  /** Turns the camera to a named view; zoomed frames the upper body. */
+  look(view: 'front' | 'side' | 'back', animate = true, zoomed = this.zoomed) {
+    this.zoomed = zoomed
+    const angle = { front: 0.32, side: Math.PI / 2, back: Math.PI - 0.25 }[view]
+    const target = new THREE.Vector3(0, this.targetY(), 0)
+    const r = (zoomed ? 2.35 : 4.35) * (this.height / 1.7) * Math.max(1, 0.82 / this.camera.aspect)
+    const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.controls?.target ?? target))
+    const to = new THREE.Spherical(r, 1.48, angle)
+    const apply = (t: number) => {
+      const th = from.theta + Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta)) * t
+      this.camera.position.setFromSpherical(new THREE.Spherical(from.radius + (to.radius - from.radius) * t, from.phi + (to.phi - from.phi) * t, th)).add(target)
+      this.controls?.target.copy(target)
+      this.camera.lookAt(target)
+      this.controls?.update()
+      this.draw()
+    }
+    cancelAnimationFrame(this.anim)
+    if (!animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply(1)
+    const t0 = performance.now()
+    const step = () => { const t = Math.min(1, (performance.now() - t0) / 450); apply(1 - (1 - t) ** 3); if (t < 1) this.anim = requestAnimationFrame(step) }
+    step()
+  }
+
+  showBody(on: boolean) { if (this.body) this.body.visible = on; this.draw() }
+
+  resize() {
+    const w = this.host.clientWidth || 1, h = this.host.clientHeight || 1
+    this.renderer.setSize(w, h)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    this.draw()
+  }
+
+  draw() {
+    if (this.queued) return
+    this.queued = true
+    requestAnimationFrame(() => { this.queued = false; this.renderer.render(this.scene, this.camera) })
+  }
+}
